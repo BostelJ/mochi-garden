@@ -10,6 +10,7 @@ import { renderCalendar } from './calendar.js';
 import { closeTab, newSession, select, statusOf, toggleTerminalOnly } from './sessions.js';
 import { FLAVOURS, FLAVOUR_ORDER, OUTLINE, gridCanvas, miniSprite, mochiSprite } from './sprites.js';
 import { $, tabs, ui } from './state.js';
+import { nameOf, rename, titleOf } from './titles.js';
 import { invoke } from './tauri.js';
 
 // What a session is doing, in a few words, from the tool it's about to use (hooks: PreToolUse).
@@ -250,6 +251,45 @@ function lineOf(p, kind) {
   return null;
 }
 
+// The light beside a session: green while it or its helpers work, orange when it needs you, red
+// when there's nothing going on.
+export function lightOf(kind) {
+  if (kind === 'working') return 'green';
+  if (kind === 'asking') return 'orange';
+  return 'red';
+}
+
+// Right-click a session to name it yourself; an empty name goes back to the automatic one.
+let renaming = false;
+/** @param {HTMLElement} row @param {Plot} p */
+function startRename(row, p) {
+  const t = row.querySelector('.t');
+  if (!t || renaming) return;
+  renaming = true;
+  const input = /** @type {HTMLInputElement} */ (el('input', 'rename'));
+  input.value = p.customTitle || nameOf(p);
+  input.maxLength = 40;
+  input.placeholder = 'name (empty: automatic)';
+  t.replaceWith(input);
+  let done = false;
+  const finish = (keep) => {
+    if (done) return;
+    done = true;
+    renaming = false;
+    if (keep) rename(p, input.value);
+    else renderPath();
+  };
+  input.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    else if (e.key === 'Escape') finish(false);
+  };
+  input.onclick = (e) => e.stopPropagation();
+  input.onblur = () => finish(true);
+  input.focus();
+  input.select();
+}
+
 /** @param {Tab} t */
 function sessionNode(t, last) {
   const p = t.plot;
@@ -259,13 +299,15 @@ function sessionNode(t, last) {
   const row = el('div', `sess ${kind}` + (t.tab === ui.activeTab && !AgentView ? ' active' : ''));
   row.style.setProperty('--fl', (FLAVOURS[p.flavour] || FLAVOURS.terracotta).b);
   row.appendChild(faceOf(p, kind));
-  row.appendChild(el('span', 't', p.name ? `${p.name} · ${p.title || 'new session'}` : p.title || 'new session'));
+  row.appendChild(el('span', 't', titleOf(p)));
   const meta = el('span', 'meta');
-  // the face and the line under the title say how it's doing; here, just since when
-  const since = kind === 'working' || kind === 'asking' ? 0 : Date.now() - (p.lastStop || p.lastEvent || t.started);
-  const age = el('span', 'ago', ago(since));
-  age.title = { working: 'working', asking: 'needs you', done: 'done', ended: 'ended' }[kind] || 'idle';
-  meta.appendChild(age);
+  // a light for how it's doing: green working (itself or its helpers), an orange ! when it needs
+  // you, red when everything is done
+  const light = lightOf(kind);
+  const lamp = el('span', `light ${light}`, light === 'orange' ? '!' : '');
+  const since = Date.now() - (p.lastStop || p.lastEvent || t.started);
+  lamp.title = light === 'green' ? 'working' : light === 'orange' ? 'needs you' : `${kind === 'ended' ? 'ended' : 'done'} · ${ago(since)}${ago(since) === 'now' ? '' : ' ago'}`;
+  meta.appendChild(lamp);
   const x = el('button', 'x', '×');
   x.title = 'End this session (its mochi packs up; resume the session to bring it back)';
   x.onclick = (e) => {
@@ -278,6 +320,10 @@ function sessionNode(t, last) {
   if (line) row.appendChild(el('span', 'doing', line));
   row.title = [p.title, shortPath(p.cwd)].filter(Boolean).join('\n');
   row.onclick = () => select(t.tab);
+  row.oncontextmenu = (e) => {
+    e.preventDefault();
+    startRename(row, p);
+  };
   li.appendChild(row);
 
   // its helpers: the ones still out working, then the ones finished since the last prompt
@@ -352,6 +398,7 @@ export function renderPath() {
   if (back) back.title = $('#terminal-only')?.title || 'Back to the garden';
   const box = nav.querySelector('.groups');
   if (!box) return; // no page (the tests)
+  if (renaming) return; // a name being typed in isn't swept away (it renders again when done)
   box.textContent = '';
   for (const g of groupTabs(tabs.values())) {
     const sec = el('section', 'grp');
@@ -401,7 +448,7 @@ function renderTermBar() {
   const kind = kindOf(p);
   bar.appendChild(faceOf(p, kind));
   const text = el('span', 'text');
-  text.appendChild(el('span', 't', p.name ? `${p.name} · ${p.title || 'new session'}` : p.title || 'new session'));
+  text.appendChild(el('span', 't', titleOf(p)));
   const branch = branchOf(p.cwd);
   text.appendChild(el('span', 'where', shortPath(p.cwd) + (branch ? ` · ${branch}` : '')));
   bar.appendChild(text);
@@ -424,7 +471,7 @@ function renderHelperBar(bar, t) {
   bar.appendChild(face);
   const text = el('span', 'text');
   text.appendChild(el('span', 't', AgentView.label));
-  text.appendChild(el('span', 'where', `a helper of ${p.name || p.title || 'new session'} · read-only`));
+  text.appendChild(el('span', 'where', `a helper of ${p.name || nameOf(p)} · read-only`));
   bar.appendChild(text);
   const back = el('button', 'back', '[ back ]');
   back.title = 'Back to the session (Esc)';

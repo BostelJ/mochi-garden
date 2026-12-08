@@ -5,7 +5,7 @@ import { Garden, PLOT_H, PLOT_W, WORLD_COLS, WORLD_ROWS } from './garden.js';
 import { plots, tabs } from './state.js';
 import { invoke } from './tauri.js';
 
-export const SAVED = ['id', 'sessionId', 'flavour', 'x', 'y', 'title', 'tokens', 'agentTokens', 'built', 'created', 'cwd', 'streak', 'lastStop', 'wild', 'spent', 'coins', 'name', 'outfit', 'gifts'];
+export const SAVED = ['id', 'sessionId', 'flavour', 'x', 'y', 'title', 'tokens', 'agentTokens', 'built', 'created', 'cwd', 'streak', 'lastStop', 'wild', 'spent', 'coins', 'name', 'outfit', 'gifts', 'customTitle', 'shortTitle', 'shortFrom', 'firstPrompt'];
 export let saveTimer = null;
 export function gardenJson() {
   const data = plots

@@ -45,8 +45,10 @@ account, no tracking, no server.
 
 One key (Cmd+Shift+Enter on a Mac, Ctrl+Shift+Enter on Windows) tucks the garden away and gives the
 terminal the whole window. Your mochis don't go anywhere: they line up down a little garden path on
-the left, grouped by project, each with its git branch. Busy ones hop and say what they're up to, the
-one that needs you holds up a `?`, and a finished one a `!`. Subagents tag along underneath.
+the left, grouped by project, each with its git branch. Beside each one a light says how it's doing:
+green while it or its subagents work, a shaking orange `!` when it needs you (a question, a
+permission, or a reply that ends by asking you something), red when everything's done. Sessions get
+short names of a few words; right-click one to name it yourself. Subagents tag along underneath.
 Under the grass at the bottom: a little calendar of your days, greener the more tokens you used
 (hover a day for the split by model), and what's left of your limits: the 5-hour window, the week,
 and Fable's own weekly allowance, with a mark when you're holding an unused limit reset.
@@ -77,7 +79,9 @@ idle, and your sessions come straight back.
   minutes per session), so it uses a little of your Claude usage. `[ free time ]` turns it off.
 - Need the room? `[ terminal only ]` or Ctrl+Shift+Enter (Cmd+Shift+Enter on a Mac) fills the window
   with the terminal, for long answers and wide tables. Your mochis line up down a little garden path
-  on the left, grouped by project, each saying what it's up to. The same keys bring the garden back.
+  on the left, grouped by project, each with a green, orange or red light and a short name (right-click
+  to rename). The same keys bring the garden back. Short names come from one quick Haiku call per
+  session title, a little of your Claude usage.
 - Your garden lives in `%APPDATA%\MochiGarden` (on a Mac, `~/Library/Application Support/MochiGarden`).
 - Mochi Garden is an independent project, not affiliated with or endorsed by Anthropic.
 

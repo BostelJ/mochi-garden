@@ -1,6 +1,6 @@
 // Terminal comforts: clipboard (copy a selection, paste text, or paste a screenshot, which hands
 // Claude Code its own image-paste key so it attaches the clipboard image; right-click copies or
-// pastes like Windows Terminal), Ctrl/Cmd+click opens links in the default browser, and the app's
+// pastes like Windows Terminal), a click opens links in the default browser, and the app's
 // own shortcuts, which the terminal never sees:
 //   Windows: Ctrl+Shift+T new session · Ctrl+Shift+W end session · Ctrl+1..9 jump to a session
 //   Mac:     Cmd+T new session · Cmd+W end session · Cmd+1..9 jump to a session
@@ -21,6 +21,9 @@ export const mod = (e) => (IS_MAC ? e.metaKey : e.ctrlKey);
 export const IMAGE_PASTE_KEY = IS_MAC ? '\x16' : '\x1bv';
 
 export function makeTerminal(el) {
+  // Where the left button last went down, to tell a click on a link from a drag across it.
+  const press = { x: 0, y: 0 };
+  el.addEventListener('mousedown', (e) => e.button === 0 && Object.assign(press, { x: e.clientX, y: e.clientY }), true);
   const term = new Terminal({
     fontFamily: "'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace",
     fontSize: 13,
@@ -28,11 +31,11 @@ export function makeTerminal(el) {
     cursorBlink: true,
     theme: { background: '#141414', foreground: '#d8d8d8', cursor: '#d8d8d8', selectionBackground: '#3a3a3a' },
     // OSC 8 hyperlinks (Claude Code prints file and web links this way)
-    linkHandler: { activate: (e, uri) => openLink(e, uri), allowNonHttpProtocols: false },
+    linkHandler: { activate: (e, uri) => openLink(e, uri, term, press), allowNonHttpProtocols: false },
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
-  term.loadAddon(new WebLinksAddon.WebLinksAddon((e, uri) => openLink(e, uri)));
+  term.loadAddon(new WebLinksAddon.WebLinksAddon((e, uri) => openLink(e, uri, term, press)));
   term.attachCustomKeyEventHandler((e) => {
     // Shift+Enter is a new line, not "send": xterm sends the same \r for both, so hand Claude
     // Code Meta+Enter (ESC CR), its own newline key. preventDefault stops the keypress that
@@ -96,8 +99,21 @@ export async function clipboardHasImage() {
   }
 }
 
-export function openLink(e, uri) {
-  if (!mod(e)) return; // Ctrl/Cmd+click, as in Windows Terminal, so selecting text never opens links
+// How far (px) the mouse may travel between press and release and still be a click.
+const CLICK_SLOP = 4;
+
+/**
+ * @param {MouseEvent} e the release of the button
+ * @param {string} uri
+ * @param {{ hasSelection(): boolean }} term
+ * @param {{ x: number, y: number }} [press] where the button went down
+ */
+export function openLink(e, uri, term, press) {
+  // A plain click opens the link. A drag does not, so selecting a link to copy it never opens it.
+  // The terminal's own selection shows in hasSelection. Claude Code tracks the mouse and draws its
+  // own selection, which the terminal knows nothing of: there only the distance tells a drag.
+  if (e.button !== 0 || term.hasSelection()) return;
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_SLOP) return;
   invoke('open_url', { url: uri }).catch(() => {});
 }
 

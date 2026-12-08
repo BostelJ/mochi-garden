@@ -14,6 +14,7 @@ import { drawSkyLight, drawWeather, seasonPalette, updateSky, weekLeft } from '.
 import { drawHearts, visitTarget } from './social.js';
 import { BUBBLE_ASK, BUBBLE_BANG, FLAVOURS, PLANK, ZZZ, mochiSprite, prop } from './sprites.js';
 import { Quality } from './state.js';
+import { nameOf } from './titles.js';
 import { listen } from './tauri.js';
 import { SQUARE_H, SQUARE_W, drawSquareGround, drawTownLights, drawTownSign, ensureSquare, townItems } from './town.js';
 import { Usage } from './usage.js';
@@ -571,11 +572,12 @@ export function drawSign(ctx, p) {
     while (s.length > 1 && ctx.measureText(s + '…').width > w) s = s.slice(0, -1);
     return s.trimEnd() + '…';
   };
-  const title = fit(p.name || p.title || (p.built ? 'session' : '...'), maxW);
+  const named = p.title || p.customTitle ? nameOf(p) : null;
+  const title = fit(p.name || named || (p.built ? 'session' : '...'), maxW);
   let tokens = p.tokens ? fmtTokens(p.tokens) : '';
-  if (p.name && p.title) {
+  if (p.name && named) {
     ctx.font = `${signSmallPx(S)}px ${SIGN_FONT}`;
-    tokens = fit(p.title, maxW * 1.3 - ctx.measureText(tokens + ' · ').width) + (tokens ? ' · ' + tokens : ''); // the packet may widen for it
+    tokens = fit(named, maxW * 1.3 - ctx.measureText(tokens + ' · ').width) + (tokens ? ' · ' + tokens : ''); // the packet may widen for it
     ctx.font = big;
   }
   const streak = activeStreak(p) >= 3 ? `x${activeStreak(p)}` : '';

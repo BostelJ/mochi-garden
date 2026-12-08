@@ -10,7 +10,7 @@ release is in [RELEASING.md](RELEASING.md).
   no-op outside the app, so the modules also load in Node).
   - Sessions: `state.js` (plots, tabs, the tab in front), `persist.js` (garden.json),
     `sessions.js` (open/end/switch, the session list), `events.js` (hooks, tokens, the session
-    registry), `demo.js` (MOCHI_DEMO), `main.js` (startup and wiring).
+    registry), `titles.js` (session names), `demo.js` (MOCHI_DEMO), `main.js` (startup and wiring).
   - The garden: `garden.js` (world, camera, mochis), `farm.js` (land, coins, crops), `build.js`
     (the sessions' garden tools), `pieces.js`, `wardrobe.js`, `desk.js`, `town.js`, `sky.js`,
     `seeds.js`, `helpers.js`, `social.js`, `rewards.js`, `harvest.js`, `cards.js`, `usage.js`.
@@ -66,22 +66,26 @@ SubagentStop brings it home with its transcript's tokens.
 - Update your own install: `npm run ship` (works from a session inside the garden). It builds into
   `src-tauri/target-ship`, stages the build in the data folder and hands it to the running app
   (`/update` on the hook port, token from `app.json`; `src/update.rs`, `ui/update.js`). The app
-  installs it once no mochi is working or asking and nothing has been typed for 20 s: a detached
+  installs it once no mochi is working or asking, no subagent of theirs is still running and nothing has been typed for 20 s: a detached
   helper waits for it to quit, swaps the exe (Windows) or .app (Mac), and starts it again, back in
   the tray if it was there. Open sessions resume. If the app isn't running, ship installs at once.
   On a Mac, run `sh tools/mac-signing-cert.sh` once first: it makes a local signing certificate, so
   macOS keeps the app's permissions (Screen Recording, Accessibility) across your builds. Ad-hoc
   signed builds, including public releases, each count as a new app and lose them.
 - Terminal: Ctrl+C copies a selection (else interrupts), Ctrl+V pastes, right-click copies/pastes,
-  Ctrl+click opens links. Pasting a screenshot (clipboard holds only an image) sends Claude Code its
+  a click opens links in the default browser (a drag across one does not). Pasting a screenshot (clipboard holds only an image) sends Claude Code its
   image-paste key (Alt+V on Windows, Ctrl+V on a Mac) so it attaches the image. On a Mac, Cmd
-  replaces Ctrl for the app's keys: Cmd+C/V, Cmd+click, Cmd+T/W, Cmd+1..9. App keys: Ctrl+Shift+T new, Ctrl+Shift+W end, Ctrl+Tab / Ctrl+Shift+Tab,
+  replaces Ctrl for the app's keys: Cmd+C/V, Cmd+T/W, Cmd+1..9. App keys: Ctrl+Shift+T new, Ctrl+Shift+W end, Ctrl+Tab / Ctrl+Shift+Tab,
   Ctrl+1..9. Closing asks: keep running in the tray, or quit; open sessions come back on launch.
 - `[ terminal only ]` or Ctrl+Shift+Enter (Cmd+Shift+Enter on a Mac) hides the garden and fills the
   window with the terminal, with the sessions down a garden path on the left (`ui/sidebar.js`):
   grouped by project folder, each a sprout pot in its own colour with its git branch (`git_branch`
   in lib.rs reads `.git/HEAD`), sessions hanging off a vine as their mochi faces (hopping while
-  working, `?`/`!` bubbles), a line for what each is doing (`p.doing`, from PreToolUse), subagents
+  working, `?`/`!` bubbles), a light per session (`lightOf`: green working or helpers out, orange `!`
+  asking, red otherwise; a Stop whose `last_assistant_message` ends in a question counts as asking,
+  `endsInQuestion` in events.js), its name (`ui/titles.js`: your right-click name, else a short name
+  from `short_title` in titles.rs, a headless Haiku with no settings, MCP or transcript, asked once
+  per AI title), a line for what each is doing (`p.doing`, from PreToolUse), subagents
   as tiny helpers under them (click one to read its conversation in the terminal's place,
   live and read-only: `ui/agentview.js`, `agent_log` in hooks.rs reads
   `<session>/subagents/agent-<id>.jsonl`; finished helpers stay listed until your next prompt),

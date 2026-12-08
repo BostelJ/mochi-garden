@@ -49,6 +49,8 @@ export function onHook(ev) {
     case 'UserPromptSubmit':
       if (p.x == null) placePlot(p);
       if (!p.title && raw.prompt) p.title = raw.prompt.replace(/\s+/g, ' ').trim().slice(0, 40);
+      // the first real request, which helps titles.js name the session
+      if (!p.firstPrompt && raw.prompt && !/^\s*</.test(raw.prompt)) p.firstPrompt = raw.prompt.replace(/\s+/g, ' ').trim().slice(0, 300);
       bumpStreak(p);
       p.activity = 'working';
       p.doing = 'thinking…';
@@ -93,7 +95,11 @@ export function onHook(ev) {
       p.activity = 'idle';
       p.lastStop = Date.now();
       p.doing = null;
-      if (ui.activeTab !== ev.tab || !document.hasFocus()) {
+      // a reply that ends by asking you something waits on you, like a question pop-up does
+      if (endsInQuestion(raw.last_assistant_message)) {
+        p.bubble = '?';
+        chime('ask');
+      } else if (ui.activeTab !== ev.tab || !document.hasFocus()) {
         p.bubble = '!';
         chime('done');
       } else p.bubble = null;
@@ -177,4 +183,15 @@ export function onTokens(ev) {
   t.plot.adopting = false;
   if (ev.title) t.plot.title = ev.title;
   save();
+}
+
+// Whether a reply ends with a question for you: its last paragraph ends in "?" (past any closing
+// quotes, brackets or bold). A guess: a reply that only quotes a question at the end reads as one.
+/** @param {unknown} text */
+export function endsInQuestion(text) {
+  if (typeof text !== 'string') return false;
+  const paras = text.trim().split(/\n\s*\n/);
+  const last = paras[paras.length - 1] || '';
+  if (/^\s*(```|\|)/.test(last)) return false; // code or a table, not a question
+  return /\?[\s"'”’)\]*_`]*$/.test(last);
 }

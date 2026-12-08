@@ -10,6 +10,7 @@ import { $, TerminalOnly, Tray, plots, tabOfPlot, tabs, ui, uuid } from './state
 import { emitTo, invoke } from './tauri.js';
 import { AgentView, closeAgent } from './agentview.js';
 import { renderPath } from './sidebar.js';
+import { Titles, titleOf } from './titles.js';
 import { IS_MAC, makeTerminal } from './terminal.js';
 
 export function nextFlavour() {
@@ -83,6 +84,7 @@ export function switchSession(t, id, existing) {
       next.activity = 'arriving';
     }
     next.title = null; // its own name arrives from the hooks, registry or transcript
+    next.customTitle = next.shortTitle = next.shortFrom = next.firstPrompt = null;
     next.mainTokens = 0;
     next.tokens = next.agentTokens = 0;
     if (existing) {
@@ -242,7 +244,7 @@ export function sendOverlaySettings() {
     .filter((t) => t.plot.live)
     .map(({ tab, plot: p }) => ({
       tab, flavour: p.flavour, activity: p.activity, bubble: p.bubble, outfit: outfitOf(p),
-      title: p.name ? `${p.name} · ${p.title || 'new session'}` : p.title,
+      title: titleOf(p),
       // its subagents, still out working (a returning one has dropped off: the overlay hops it home)
       helpers: (p.helpers || []).filter((h) => h.state === 'thrown' || h.state === 'working').map((h) => ({ id: h.id, label: h.label })),
     }));
@@ -285,7 +287,7 @@ export function renderList() {
     face.getContext('2d').drawImage(mochiSprite(p.flavour, 'idle'), 0, 0);
     const title = document.createElement('span');
     title.className = 'title';
-    title.textContent = p.name ? `${p.name} · ${p.title || 'new session'}` : p.title || 'new session';
+    title.textContent = titleOf(p);
     const [label, cls] = statusOf(p);
     const status = document.createElement('span');
     status.className = 'status ' + cls;
@@ -307,3 +309,9 @@ export function renderList() {
   sendOverlaySettings();
   $('#empty').classList.toggle('hidden', tabs.size > 0);
 }
+
+// A session's short name arrived, or you renamed it (titles.js).
+Titles.changed = () => {
+  renderList();
+  save();
+};

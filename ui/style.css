@@ -108,12 +108,17 @@ button:hover { color: #fff; background: #222; }
 .sess.active .t { color: #fff6ea; }
 .sess.ended .t { color: #7d7266; }
 .sess .meta { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #7d7266; white-space: nowrap; }
-.sess.working .ago { color: #8fc78f; }
-.sess.done .ago { color: #f0be5a; }
-.sess.asking .ago { color: #8fc7ff; }
+/* how a session is doing: green working, an orange ! that shakes when it needs you, red when idle */
+.sess .light { width: 9px; height: 9px; border-radius: 50%; display: inline-grid; place-items: center; margin: 0 3px; }
+.sess .light.green { background: #6fd46f; box-shadow: 0 0 6px 2px #6fd46f88; animation: light-glow 1.6s ease-in-out infinite; }
+.sess .light.red { background: #d65a4f; box-shadow: 0 0 5px 1px #d65a4f66; }
+.sess .light.orange { width: auto; height: auto; background: none; color: #ff9d2e; font-weight: bold; font-size: 14px; line-height: 1; text-shadow: 0 0 6px #ff9d2eaa; animation: light-shake .45s linear infinite; }
+@keyframes light-glow { 50% { box-shadow: 0 0 9px 3px #6fd46fcc; } }
+@keyframes light-shake { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-1px) rotate(-8deg); } 75% { transform: translateX(1px) rotate(8deg); } }
+.sess .rename { min-width: 0; font: inherit; color: #fff6ea; background: #1b1714; border: 1px solid #5a4f44; border-radius: 5px; padding: 1px 5px; outline: none; }
 .sess .x { display: none; color: #8a7f72; padding: 0 4px; border-radius: 5px; line-height: 14px; }
 .sess .x:hover { color: #e06c6c; }
-.sess:hover .ago { display: none; }
+.sess:hover .light { display: none; }
 .sess:hover .x { display: inline; }
 .sess .doing { grid-column: 2 / 4; font-size: 11px; color: #9b8f81; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 .sess.asking .doing { color: #a9cdee; }

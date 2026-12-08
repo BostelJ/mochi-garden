@@ -14,6 +14,13 @@ interface Plot {
   x: number | null;
   y: number | null;
   title: string | null;
+  /** your own name for it (right-click in the sidebar); wins over the automatic one */
+  customTitle?: string | null;
+  /** a few words boiled down from `title` (titles.js), and the title it came from */
+  shortTitle?: string | null;
+  shortFrom?: string | null;
+  /** its first real request, to help name it */
+  firstPrompt?: string | null;
   /** a name the session gave its mochi (build.js name) */
   name?: string;
   created?: number;

@@ -8,6 +8,7 @@
 import { Garden } from './garden.js';
 import { pickPlot, renderList } from './sessions.js';
 import { tabOfPlot } from './state.js';
+import { titleOf } from './titles.js';
 import { invoke } from './tauri.js';
 
 export const Cards = { plot: null, el: null };
@@ -56,7 +57,7 @@ export function renderCard() {
   const t = tabOfPlot(p);
   const head = document.createElement('div');
   head.className = 'card-title';
-  head.textContent = p.name ? `${p.name} · ${p.title || 'new session'}` : p.title || 'new session';
+  head.textContent = titleOf(p);
   el.appendChild(head);
   const line = (text, cls) => {
     const d = document.createElement('div');

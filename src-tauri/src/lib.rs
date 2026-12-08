@@ -6,6 +6,7 @@ mod hooks;
 mod mcp;
 mod overlay;
 mod pty;
+mod titles;
 mod update;
 mod usage;
 
@@ -276,6 +277,7 @@ pub fn run() {
             open_url,
             quit_app,
             hide_main,
+            titles::short_title,
             overlay::taskbar_state,
             overlay::overlay_hits,
             overlay::overlay_open,
