@@ -1,0 +1,59 @@
+// What changed in each version, newest first: shown once after an update (whatsnew.js). Add the
+// new version's entry here before `npm run release` (RELEASING.md); keep each line short.
+
+/**
+ * Each version: a headline, its big changes (a picture from ui/art/news, a live demo from
+ * whatsnew.js, or a before → after), and small ones as one-liners.
+ * @typedef {{ title: string, text: string, img?: string, demo?: 'lights', before?: string, after?: string }} Feature
+ * @type {{ version: string, headline: string, features: Feature[], small: [string, string][] }[]}
+ */
+export const CHANGES = [
+  {
+    // 0.1.10's changes too: they came out before this card existed, so most people never saw them
+    version: '0.1.11',
+    headline: 'see how every session is doing at a glance',
+    features: [
+      {
+        title: 'A light for each session',
+        text: 'Green while it (or its helpers) work, a shaking orange ! when it needs you, red when it is all done. A reply that ends by asking you something counts as needing you.',
+        img: 'art/news/0.1.10-lights.png',
+        demo: 'lights',
+      },
+      {
+        title: 'Short names, or your own',
+        text: 'Long titles are boiled down to a few words. Right-click any session to name it yourself.',
+        before: 'Steal a city gift scaling experiment',
+        after: 'Gift size tuning',
+        img: 'art/news/0.1.10-rename.png',
+      },
+    ],
+    small: [
+      ["What's new", 'a card like this one after each update'],
+      ['Links', 'a plain click opens a link in your browser; a drag still selects'],
+      ['Updates', "wait while a session's helpers are still out"],
+    ],
+  },
+  {
+    version: '0.1.9',
+    headline: 'usage that holds still, and a calendar of your days',
+    features: [],
+    small: [
+      ['Usage bars', 'hold still with several sessions open'],
+      ["Fable's bar", "Fable's weekly allowance under the week"],
+      ['Reset ready', "a mark while you're holding an unused limit reset"],
+      ['Calendar', 'a square a day under the grass, greener the more you used'],
+    ],
+  },
+];
+
+/** -1, 0 or 1, comparing "1.2.3" versions. */
+export function compareVersions(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0) ? -1 : 1;
+  return 0;
+}
+
+/** The entries newer than `seen`, up to and including `now`, newest first. */
+export function changesSince(seen, now) {
+  return CHANGES.filter((c) => compareVersions(c.version, seen) > 0 && compareVersions(c.version, now) <= 0);
+}

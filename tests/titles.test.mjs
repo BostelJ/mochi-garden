@@ -35,3 +35,11 @@ test('a reply ending in a question to you counts as needing you', async () => {
   assert.equal(endsInQuestion('```js\nconst a = b ? c : d?\n```'), false);
   assert.equal(endsInQuestion(undefined), false);
 });
+
+test("the what's-new card lists only the versions since the one you had", async () => {
+  const { changesSince, compareVersions } = await import('../ui/changelog.js');
+  assert.equal(compareVersions('0.1.10', '0.1.9'), 1);
+  assert.deepEqual(changesSince('0.1.10', '0.1.11').map((c) => c.version), ['0.1.11']);
+  assert.deepEqual(changesSince('0.1.8', '0.1.11').map((c) => c.version), ['0.1.11', '0.1.9']);
+  assert.deepEqual(changesSince('0.1.11', '0.1.11'), []);
+});

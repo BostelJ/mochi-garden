@@ -2,6 +2,11 @@
 
 ## Shipping a new version
 
+Add the version's entry to `ui/changelog.js` first: after updating, people see it once in a
+"what's new" card (`ui/whatsnew.js`). Preview the card by serving `ui/` (`python3 -m http.server`)
+and opening `preview-whatsnew.html?from=0.1.9`. Its pictures live in `ui/art/news/`: real
+screenshots of the sidebar, staged with made-up sessions by `stage-sidebar.html?scene=...`.
+
 ```
 npm run release -- 0.2.0
 ```

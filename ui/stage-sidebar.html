@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>sidebar stage</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { margin: 0; background: #171513; }
+  #app { display: flex; height: 100vh; width: 284px; }
+  #path .foot, #path .grass { display: none; }
+</style></head>
+<body><div id="app" class="terminal-only"><nav id="path"></nav></div>
+<script type="module">
+// Stages the real sidebar (ui/sidebar.js) with made-up sessions, for the what's-new screenshots.
+//   ?scene=lights | rename
+import { tabs, ui } from './state.js';
+import { renderPath } from './sidebar.js';
+const scene = new URLSearchParams(location.search).get('scene') || 'lights';
+const H = '/Users/you/code/';
+const mk = (id, cwd, flavour, title, extra) => {
+  const plot = { id, cwd: H + cwd, flavour, title, shortTitle: title, shortFrom: title, live: true, activity: 'idle', bubble: null, built: true, lastStop: Date.now() - 4 * 60e3, ...extra };
+  tabs.set(id, { tab: id, plot, started: Date.now() });
+};
+if (scene === 'lights') {
+  mk('a', 'skyline', 'matcha', 'Gift size tuning', { activity: 'working', doing: 'reading GiftScale.luau' });
+  mk('b', 'skyline', 'strawberry', 'Deploy access', { bubble: '?', pending: { kind: 'ask', question: 'Publish to the live place now?' } });
+  mk('c', 'unboxing', 'mango', 'Event earnings', { bubble: '!' });
+  mk('d', 'mochi-garden', 'vanilla', 'Session folders', { helpers: [{ id: 'h1', label: 'Explore', state: 'working', doing: 'searching sidebar.js' }] });
+} else {
+  mk('a', 'skyline', 'matcha', 'Gift size tuning', { activity: 'working', doing: 'thinking…' });
+  mk('b', 'skyline', 'ube', 'Deploy access check');
+}
+ui.activeTab = 'a';
+renderPath();
+if (scene === 'rename') {
+  const row = document.querySelectorAll('.sess')[1];
+  row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  const input = row.querySelector('input');
+  input.value = 'Live publish';
+  input.blur = () => {};
+}
+</script></body></html>

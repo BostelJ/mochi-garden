@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>what's new preview</title>
+<link rel="stylesheet" href="style.css">
+<style>body { background: #0d0b0a; height: 100vh; margin: 0; }</style></head>
+<body><script type="module">
+import { renderWhatsNew } from './whatsnew.js';
+const q = new URLSearchParams(location.search);
+renderWhatsNew(q.get('now') || '0.1.10', q.get('from') || '0.1.9');
+</script></body></html>

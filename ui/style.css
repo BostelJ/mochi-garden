@@ -252,4 +252,34 @@ button:hover { color: #fff; background: #222; }
 .modal-title { font-weight: bold; letter-spacing: .04em; margin-bottom: 10px; }
 .modal-line { color: #b8b8b8; margin-bottom: 6px; line-height: 1.45; display: flex; align-items: center; gap: 6px; }
 .modal-line .face { width: 26px; height: 22px; image-rendering: pixelated; }
+/* the what's-new card after an update (whatsnew.js) */
+.wn-back { backdrop-filter: blur(2px); }
+.wn { width: 620px; max-height: 86vh; display: flex; flex-direction: column; background: #171513; border: 1px solid #3a332c; border-radius: 14px; overflow: hidden; font: 13px var(--mono); color: var(--text); box-shadow: 0 18px 60px #000a; animation: wn-in 380ms cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes wn-in { from { transform: translateY(14px) scale(.96); opacity: 0; } }
+.wn-banner { position: relative; height: 118px; background: linear-gradient(180deg, #2b3d5c 0%, #5c6f8f 55%, #d9a57a 100%); text-align: center; overflow: hidden; }
+.wn-kicker { padding-top: 14px; color: #fff6eacc; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
+.wn-version { color: #fff6ea; font-size: 26px; font-weight: bold; letter-spacing: .04em; text-shadow: 0 2px 0 #00000055; }
+.wn-parade { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 14px; }
+.wn-parade canvas { width: 39px; height: 33px; image-rendering: pixelated; animation: mochi-hop 640ms steps(1, end) infinite; transform-origin: 50% 100%; }
+.wn-grass { position: absolute; left: 0; bottom: 0; width: 100%; height: 22px; image-rendering: pixelated; }
+.wn-body { overflow-y: auto; padding: 16px 20px 4px; scrollbar-width: thin; scrollbar-color: #2e2924 transparent; }
+.wn-v { color: #8a7f72; font-size: 11px; letter-spacing: .1em; margin: 14px 0 2px; }
+.wn-headline { color: #fff6ea; font-size: 15px; font-weight: bold; margin-bottom: 14px; }
+.wn-feature { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; align-items: center; padding: 12px; margin-bottom: 12px; background: #1f1b18; border: 1px solid #2e2924; border-radius: 10px; }
+.wn-title { color: #f0be5a; font-weight: bold; margin-bottom: 5px; }
+.wn-desc { color: #b8ada0; line-height: 1.5; font-size: 12px; }
+.wn-shot { border-radius: 8px; overflow: hidden; border: 1px solid #3a332c; box-shadow: 0 6px 18px #0008; background: #171513; }
+.wn-shot img { display: block; width: 100%; }
+.wn-legend { display: grid; gap: 2px; margin-top: 10px; }
+.wn-light-row.sess { display: flex; align-items: center; gap: 8px; min-height: 0; padding: 2px 0; cursor: default; color: #cfc6ba; font-size: 12px; }
+.wn-light-row .light { flex: none; }
+.wn-ba { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.wn-ba s { color: #7d7266; }
+.wn-ba .wn-arrow { color: #8fc78f; }
+.wn-ba b { color: #fff6ea; background: #2b3a26; border: 1px solid #4a6a38; border-radius: 6px; padding: 1px 6px; }
+.wn-small { display: grid; gap: 6px; margin: 4px 0 10px; }
+.wn-small-item { color: #b8ada0; font-size: 12px; padding-left: 14px; position: relative; }
+.wn-small-item::before { content: '•'; position: absolute; left: 2px; color: #8fc78f; }
+.wn-small-item b { color: #fff6ea; }
+.wn .modal-buttons { padding: 10px 20px 16px; margin-top: 0; }
 .modal-buttons { display: flex; gap: 10px; margin-top: 14px; justify-content: flex-end; }

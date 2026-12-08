@@ -218,6 +218,7 @@ fn dev_env() -> serde_json::Value {
         "cwd": std::env::var("MOCHI_TEST_CWD").ok(),
         "demo": std::env::var("MOCHI_DEMO").is_ok(),
         "demo_only": std::env::var("MOCHI_DEMO_ONLY").ok(),
+        "whatsnew": std::env::var("MOCHI_WHATSNEW").ok(),
     })
 }
 

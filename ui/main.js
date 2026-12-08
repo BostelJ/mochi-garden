@@ -12,6 +12,7 @@ import { closeTab, markSeen, newSession, pickPlot, resendOverlay, renderList, se
 import { $, FreeTime, Quality, TerminalOnly, Tray, plots, tabOfPlot, tabs, ui } from './state.js';
 import { emitTo, invoke, listen } from './tauri.js';
 import { onAppShortcut, onCloseRequested } from './terminal.js';
+import { showWhatsNew } from './whatsnew.js';
 import { onUpdateFailed, onUpdateReady, watchForUpdates } from './update.js';
 import { onUsage, onLiveUsage, renderUsageBar } from './usage.js';
 import { onDays } from './calendar.js';
@@ -165,6 +166,7 @@ async function main() {
     const p = plots.find((q) => q.id === id);
     if (p?.sessionId && !tabOfPlot(p)) await newSession(p);
   }
+  showWhatsNew(dev.whatsnew || undefined);
   if (dev.autostart) {
     await newSession(null, dev.cwd);
     if (dev.prompt) devTypePrompt(ui.activeTab, dev.prompt);
