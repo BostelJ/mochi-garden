@@ -9,6 +9,22 @@
  */
 export const CHANGES = [
   {
+    version: '0.1.13',
+    headline: 'a calmer, prettier sidebar',
+    features: [
+      {
+        title: 'A fresh sidebar',
+        text: 'Sessions hang from curling vines, the one you have open sits on a soft tile in its mochi\'s colour, and a working session\'s leaf rustles. A folded project shows one small light per session.',
+        img: 'art/news/0.1.13-sidebar.png',
+      },
+      {
+        title: 'Model and effort',
+        text: 'Under each session, quietly: the model it runs on and its effort level as five little bars.',
+      },
+    ],
+    small: [],
+  },
+  {
     // 0.1.10's changes too (0.1.11 was never published): they came out before this card existed
     version: '0.1.12',
     headline: 'see how every session is doing at a glance',

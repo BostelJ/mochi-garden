@@ -65,50 +65,92 @@ button:hover { color: #fff; background: #222; }
 #app.terminal-only #path { display: flex; }
 #app.terminal-only #termbar { display: flex; }
 
-#path { --vine: #4a6a38; flex: 0 0 284px; min-width: 0; flex-direction: column; background: #171513; border-right: 1px solid #2b2621; user-select: none; }
-#path .head { display: flex; align-items: center; gap: 8px; padding: 10px 8px 8px 14px; }
+#path { --vine: #4a6a38; --vine-dim: #3b5230; --leaf: #74a85a; flex: 0 0 284px; min-width: 0; flex-direction: column; background: #171513; border-right: 1px solid #2b2621; user-select: none; }
+/* a little lamplight behind the header, and soil speckles all the way down */
+#path { background-image: radial-gradient(150% 130px at 18% 0, #2b221a 0%, #2b221a00 72%), radial-gradient(circle, #ffffff06 .6px, #0000 1px), radial-gradient(circle, #ffffff04 .6px, #0000 1px); background-size: auto, 10px 10px, 10px 10px; background-position: 0 0, 2px 3px, 7px 8px; background-repeat: no-repeat, repeat, repeat; }
+#path .head { position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 8px 11px 14px; }
+/* a stitched line under the header */
+#path .head::after { content: ''; position: absolute; left: 14px; right: 12px; bottom: 0; height: 1px; background: repeating-linear-gradient(90deg, #332c25 0 3px, #0000 3px 6px); }
 #path .head .logo { width: 26px; height: 22px; image-rendering: pixelated; }
-#path .head .name { letter-spacing: .04em; white-space: nowrap; }
-#path .head .n { color: #8a7f72; font-size: 11px; background: #24201c; border-radius: 8px; padding: 0 6px; line-height: 16px; }
+#path .head .name { letter-spacing: .04em; white-space: nowrap; color: #efe6da; }
+#path .head .n { color: #8a7f72; font-size: 11px; background: #25201c; box-shadow: inset 0 0 0 1px #2f2923; border-radius: 8px; padding: 0 6px; line-height: 16px; }
 #path .head .n:empty { display: none; }
 #path .head .tools { margin-left: auto; display: flex; gap: 0; white-space: nowrap; }
+#path .head .tools button { color: #9b8f81; border-radius: 6px; transition: color .25s ease, background-color .25s ease; }
+#path .head .tools button:hover { color: #fff6ea; transition-duration: .05s; }
 #path button:hover { background: #26221e; }
-#path .groups { flex: 1; overflow-y: auto; padding: 2px 8px 14px 6px; scrollbar-width: thin; scrollbar-color: #2e2924 transparent; }
+#path .groups { flex: 1; overflow-y: auto; padding: 6px 8px 16px 8px; scrollbar-width: thin; scrollbar-color: #2e2924 transparent; }
 #path .none { color: var(--dim); font-size: 12px; padding: 8px; }
 
-/* a project: its pot, name and branch; click to fold */
-.grp { margin-top: 8px; }
-.grp-h { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 2px; border-radius: 7px; cursor: pointer; min-width: 0; }
-.grp-h:hover { background: #1f1c19; }
-.grp-h .chev { width: 10px; flex: none; color: #6b6259; font-size: 10px; text-align: center; }
+/* a project: its pot, name and branch, then a faint line in its colour out to the fold arrow;
+   click to fold */
+.grp { margin-top: 12px; }
+.grp:first-child { margin-top: 2px; }
+.grp-h { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 8px; border-radius: 8px; cursor: pointer; min-width: 0; transition: background-color .3s ease; }
+.grp-h:hover { background: #1e1b18; transition-duration: .05s; }
 .grp-h canvas { width: 22px; height: 20px; flex: none; image-rendering: pixelated; }
-.grp-h .name { font-weight: bold; color: #efe6da; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
-.grp-h .branch { color: #7d7266; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 2 auto; min-width: 0; }
-.grp-h .count { margin-left: auto; color: #7d7266; font-size: 11px; white-space: nowrap; }
-.grp-h .add { display: none; color: #8a7f72; padding: 0 5px; border-radius: 5px; }
-.grp-h:hover .add { display: inline; }
-.grp-h:hover .count:empty + .add, .grp-h:hover .add { margin-left: auto; }
-.grp-h:hover .count:not(:empty) + .add { margin-left: 4px; }
+.grp-h .name { font-weight: bold; color: #e9dfd2; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+/* the branch gives way before the name does, and fades out where it is cut */
+.grp-h .branch { color: #6f665c; font-size: 11px; white-space: nowrap; overflow: hidden; flex: 0 100000 auto; min-width: 0; margin: 0 -4px 0 -2px; padding-right: 12px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), #0000); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), #0000); }
+.grp-h::after { content: ''; order: 1; flex: 1 1 0; min-width: 0; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--pf, #6b6259) 34%, #2b2621), #2b262100); }
+.grp-h .count, .grp-h .add { order: 2; flex: none; }
+.grp-h .chev { order: 3; flex: none; }
+/* folded, a project shows its sessions' lights, small */
+.grp-h .count { display: flex; align-items: center; gap: 6px; color: #7d7266; font-size: 11px; white-space: nowrap; }
+.grp-h .count:empty { display: none; }
+.grp-h .pip { width: 6px; height: 6px; border-radius: 50%; font: bold 12px/10px var(--mono); }
+.grp-h .pip.green { background: #6fd46f; box-shadow: 0 0 4px 1px #6fd46f77; }
+.grp-h .pip.red { background: #d65a4f; opacity: .8; }
+.grp-h .pip.gold, .grp-h .pip.orange { width: auto; height: auto; }
+.grp-h .pip.gold { color: #f0be5a; text-shadow: 0 0 5px #f0be5a88; }
+.grp-h .pip.orange { color: #ff9d2e; text-shadow: 0 0 5px #ff9d2e99; animation: light-shake .45s linear infinite; }
+.grp-h .add { color: #8a7f72; padding: 0 5px; margin: 0 -4px; border-radius: 5px; opacity: 0; transition: opacity .25s ease; }
+.grp-h:hover .add, .grp-h .add:focus-visible { opacity: 1; transition-duration: .05s; }
+.grp-h .add:hover { color: #fff6ea; }
+.grp-h .chev { width: 14px; color: #5d544b; font-size: 10px; text-align: center; transition: color .25s ease; }
+.grp-h:hover .chev, .grp.shut .chev { color: #9b8f81; }
 
-/* the vine: each session hangs off it on a stalk that ends in a leaf */
+/* the vine: it trails down from the pot, and each session hangs off it on a curled stalk with a
+   leaf. The session you're in has a little flower in its mochi's colour instead. */
 .vine { list-style: none; margin: 0 0 0 18px; padding: 0; }
-.vine .node { position: relative; padding: 1px 0 1px 15px; }
+.vine .node { position: relative; padding: 2px 0 2px 12px; }
 .vine .node::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid var(--vine); }
-.vine .node.last::before { bottom: auto; height: 16px; width: 9px; border-bottom: 2px solid var(--vine); border-bottom-left-radius: 7px; }
-.vine .node:not(.last)::after { content: ''; position: absolute; left: 2px; top: 14px; width: 7px; border-top: 2px solid var(--vine); }
-.vine .leaf { position: absolute; left: 7px; top: 9px; width: 6px; height: 5px; background: #74a85a; border-radius: 0 5px 0 5px; box-shadow: inset -1px 1px 0 #9dcf7b; }
-.vine .node:nth-child(2n) > .leaf { top: 15px; border-radius: 5px 0 5px 0; background: #659a4e; }
-.vine.helpers { margin-left: 12px; }
+.vine .node:first-child::before { top: -3px; }
+.vine .node.last::before { bottom: auto; height: 12px; }
+.vine .node::after { content: ''; position: absolute; left: 0; top: 6px; width: 10px; height: 13px; border: 0 solid var(--vine); border-width: 0 0 2px 2px; border-bottom-left-radius: 8px; }
+.vine .leaf { position: absolute; z-index: 1; left: 5px; top: 10px; width: 6px; height: 5px; background: var(--leaf); border-radius: 0 5px 0 5px; box-shadow: inset -1px 1px 0 #9dcf7b; }
+.vine .node:nth-child(2n) > .leaf { top: 19px; border-radius: 5px 0 5px 0; background: #659a4e; box-shadow: inset -1px -1px 0 #86bb69; }
+.vine .node:has(> .sess.active) > .leaf { left: 4px; top: 16px; width: 2px; height: 2px; border-radius: 0; background: var(--fl); box-shadow: 0 -2px 0 #fff3c4, 2px 0 0 #fff3c4, 0 2px 0 #fff3c4, -2px 0 0 #fff3c4; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--fl) 70%, #0000)); }
+/* helpers hang off their session's face on a thinner, darker shoot */
+.vine.helpers { margin-left: 19px; }
+.vine.helpers .node { padding: 1px 0 1px 10px; }
+.vine.helpers .node::before, .vine.helpers .node::after { border-color: var(--vine-dim); }
+.vine.helpers .node:first-child::before { top: -2px; }
+.vine.helpers .node.last::before { height: 6px; }
+.vine.helpers .node::after { top: 2px; width: 8px; height: 11px; border-bottom-left-radius: 7px; }
+.vine.helpers .leaf { display: none; }
+/* the shoot starts right under the mochi's face */
+#path .sess:has(+ .vine.helpers)::after { content: ''; position: absolute; left: 18px; top: 31px; bottom: -3px; border-left: 2px solid var(--vine-dim); }
+/* a working session's leaf rustles each time its mochi lands; its flower nods */
+.vine .leaf.rustle { transform-origin: 0 100%; animation: leaf-rustle 1280ms steps(1, end) infinite; }
+.vine .node:has(> .sess.active) > .leaf.rustle { animation-name: flower-nod; }
+@keyframes leaf-rustle { 0%, 32%, 100% { transform: none; } 8% { transform: rotate(-18deg); } 16% { transform: rotate(9deg); } 24% { transform: rotate(-6deg); } }
+@keyframes flower-nod { 0%, 24%, 100% { transform: none; } 8% { transform: translateY(1px); } 16% { transform: translateY(-1px); } }
 
-/* a session */
-.sess { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 4px 6px 4px 6px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; min-height: 30px; }
-.sess:hover { background: #1f1c19; }
-.sess.active { background: #26211d; border-color: #3a332c; box-shadow: inset 3px 0 0 var(--fl); }
-.sess .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cfc6ba; }
-.sess.active .t { color: #fff6ea; }
-.sess.ended .t { color: #7d7266; }
-.sess .meta { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #7d7266; white-space: nowrap; }
-/* how a session is doing: green working, an orange ! that shakes when it needs you, red when idle */
+/* a session. The lights (.sess .light) are also the legend of the what's-new card, so those
+   rules stay as they are; everything else is the path's own. */
+#path .sess { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) 16px; column-gap: 8px; align-items: center; padding: 5px 5px 6px 6px; border-radius: 9px; cursor: pointer; border: 1px solid transparent; min-height: 34px; transition: background-color .3s ease, border-color .3s ease; }
+/* straight in, softly out: the list is redrawn on every hook, and a fade in would flicker */
+#path .sess:hover { background-color: #1e1b18; transition-duration: .05s; }
+#path .sess.active { background: linear-gradient(color-mix(in srgb, var(--fl, #c98a5e) 10%, #26211d), color-mix(in srgb, var(--fl, #c98a5e) 5%, #221e1a)); border-color: color-mix(in srgb, var(--fl, #c98a5e) 20%, #39322b); box-shadow: inset 0 1px 0 #ffffff0b, 0 1px 3px #00000059; }
+#path .sess:active:not(:has(.rename)), .grp-h:active { transform: translateY(1px); }
+#path .sess .t { line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cfc6ba; transition: color .3s ease; }
+#path .sess:hover .t { color: #e6ddd0; transition-duration: .05s; }
+#path .sess.active .t { color: #fff6ea; }
+#path .sess.ended .t { color: #7d7266; }
+#path .sess .meta { display: flex; align-items: center; justify-content: center; height: 17px; font-size: 11px; color: #7d7266; white-space: nowrap; }
+/* how a session is doing: green working, an orange ! that shakes when it needs you, a gold ! when
+   it finished and you haven't looked, red when idle */
 .sess .light { width: 9px; height: 9px; border-radius: 50%; display: inline-grid; place-items: center; margin: 0 3px; }
 .sess .light.green { background: #6fd46f; box-shadow: 0 0 6px 2px #6fd46f88; animation: light-glow 1.6s ease-in-out infinite; }
 .sess .light.red { background: #d65a4f; box-shadow: 0 0 5px 1px #d65a4f66; }
@@ -116,21 +158,50 @@ button:hover { color: #fff; background: #222; }
 .sess .light.orange { width: auto; height: auto; background: none; color: #ff9d2e; font-weight: bold; font-size: 14px; line-height: 1; text-shadow: 0 0 6px #ff9d2eaa; animation: light-shake .45s linear infinite; }
 @keyframes light-glow { 50% { box-shadow: 0 0 9px 3px #6fd46fcc; } }
 @keyframes light-shake { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-1px) rotate(-8deg); } 75% { transform: translateX(1px) rotate(8deg); } }
-.sess .rename { min-width: 0; font: inherit; color: #fff6ea; background: #1b1714; border: 1px solid #5a4f44; border-radius: 5px; padding: 1px 5px; outline: none; }
-.sess .x { display: none; color: #8a7f72; padding: 0 4px; border-radius: 5px; line-height: 14px; }
-.sess .x:hover { color: #e06c6c; }
-.sess:hover .light { display: none; }
-.sess:hover .x { display: inline; }
-.sess .doing { grid-column: 2 / 4; font-size: 11px; color: #9b8f81; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
-.sess.asking .doing { color: #a9cdee; }
-.sess.done .doing { color: #e4c27a; }
-.sess.helper { grid-template-columns: 14px minmax(0, 1fr); min-height: 0; padding: 2px 6px; }
-.sess.helper .t { font-size: 12px; color: #b3a99c; }
-.sess.helper .doing { grid-column: 2; margin-top: 0; }
+/* on the path the two round lights are little beads: a highlight on top, a softer glow */
+#path .sess .light { margin: 0; }
+#path .sess .light.green { background: radial-gradient(circle at 35% 30%, #c4f5b8 0, #6fd46f 55%); }
+#path .sess .light.red { background: radial-gradient(circle at 35% 30%, #f0a094 0, #d65a4f 55%); box-shadow: 0 0 5px 0 #d65a4f55; }
+#path .sess.ended .light.red { opacity: .55; box-shadow: none; }
+/* naming a session: the box sits exactly where the name was, so nothing jumps */
+#path .sess .rename { min-width: 0; width: calc(100% + 12px); height: 19px; margin: -1px -6px; font: inherit; line-height: 17px; color: #fff6ea; background: #14110f; border: 1px solid color-mix(in srgb, var(--fl, #c98a5e) 55%, #5a4f44); border-radius: 6px; padding: 0 5px; outline: none; caret-color: var(--fl, #fff6ea); box-shadow: 0 0 0 2px color-mix(in srgb, var(--fl, #c98a5e) 18%, #0000), inset 0 1px 2px #0008; }
+#path .sess .rename::selection { background: color-mix(in srgb, var(--fl, #c98a5e) 38%, #14110f); color: #fff6ea; }
+#path .sess .rename::placeholder { color: #6f665c; }
+#path .sess:has(.rename) { background-color: #1e1b18; }
+#path .sess .x { display: none; color: #8a7f72; padding: 0 4px; border-radius: 5px; line-height: 15px; }
+#path .sess .x:hover { color: #e06c6c; }
+#path .sess:hover .light { display: none; }
+#path .sess:hover .x { display: inline; }
+#path .sess .doing { grid-column: 2 / 4; font-size: 11px; line-height: 15px; color: #9b8f81; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#path .sess.asking .doing { color: #a9cdee; }
+#path .sess .spec { grid-column: 2 / 4; display: flex; align-items: center; gap: 7px; margin-top: 2px; font-size: 10px; line-height: 12px; white-space: nowrap; overflow: hidden; color: #6f665c; }
+#path .sess .spec .model { overflow: hidden; text-overflow: ellipsis; }
+#path .sess .spec .model.opus { color: #8f84a8; }
+#path .sess .spec .model.fable { color: #7a9a93; }
+#path .sess .spec .model.sonnet { color: #a08a72; }
+#path .sess .spec .model.haiku { color: #82977a; }
+#path .sess .spec .effort { display: flex; align-items: flex-end; gap: 1px; flex: none; }
+#path .sess .spec .effort i { width: 3px; height: 6px; border-radius: 1px; background: #2e2924; }
+#path .sess .spec .effort i.on { background: #6f665c; }
+/* a helper: smaller and quieter than the session it belongs to */
+#path .sess.helper { grid-template-columns: 14px minmax(0, 1fr); column-gap: 7px; min-height: 0; padding: 2px 6px 3px 5px; border-radius: 7px; }
+#path .sess.helper .t { font-size: 12px; line-height: 15px; color: #b3a99c; }
+#path .sess.helper .doing { grid-column: 2; font-size: 10.5px; line-height: 13px; color: #7d7266; }
+#path .sess.helper.active { background: color-mix(in srgb, var(--fl, #c98a5e) 8%, #25201c); border-color: color-mix(in srgb, var(--fl, #c98a5e) 18%, #39322b); box-shadow: inset 0 1px 0 #ffffff0b; }
+#path .sess.helper.active .t { color: #efe6da; }
+#path .sess.helper.done .face canvas { animation: none; opacity: .75; }
+#path .sess.helper.done .t { color: #8f857a; }
+#path .sess.helper.done .doing { color: #6f665c; }
 
 /* mochi faces: hop while working, breathe while idle, sleep once ended */
 .face { position: relative; display: block; width: 26px; height: 22px; align-self: start; margin-top: 1px; }
-.sess:not(:has(.doing)) .face { align-self: center; margin-top: 0; }
+/* on the path a face stands beside its session's lines, at the same height in every row, so the
+   stalk always meets it in the same place */
+#path .sess > .face { grid-row: 1 / span 3; margin-top: 1px; }
+#path .sess:not(:has(.doing, .spec)) > .face { grid-row: 1; align-self: center; margin-top: 0; }
+#path .sess.helper > .face { grid-row: 1 / span 2; margin-top: 1px; }
+/* the bubble keeps clear of the name */
+#path .sess .face .bub { right: -5px; top: -7px; }
 .face canvas { display: block; width: 26px; height: 22px; image-rendering: pixelated; transform-origin: 50% 100%; }
 .helper .face { width: 14px; height: 14px; }
 .helper .face canvas { width: 14px; height: 14px; }
@@ -215,25 +286,24 @@ button:hover { color: #fff; background: #222; }
 #termbar .helper-face { width: 26px; height: 22px; display: flex; align-items: center; justify-content: center; }
 #termbar .helper-face canvas { width: 14px; height: 14px; }
 #termbar .helper-face.working canvas { animation: mochi-hop 640ms steps(1, end) infinite; }
-.sess.helper.active { background: #26211d; border-color: #3a332c; }
-.sess.helper.done .face canvas { animation: none; opacity: .75; }
-.sess.helper.done .t { color: #8f857a; }
-.sess.helper.done .doing { color: #6f665c; }
 
 /* a narrow window: the path shrinks to a column of faces */
 @media (max-width: 760px) {
   #path { flex-basis: 54px; }
   #path .head { flex-direction: column; padding: 8px 4px; gap: 4px; }
+  #path .head::after { left: 8px; right: 8px; }
   #path .head .name, #path .head .n, #path .head .back, #path .foot, #path .grass { display: none; }
   #path .head .tools { margin: 0; }
   #path .groups { padding: 0 4px 10px; }
   .grp-h { justify-content: center; padding: 4px 0; }
-  .grp-h .chev, .grp-h .name, .grp-h .branch, .grp-h .count, .grp-h .add { display: none !important; }
+  .grp-h::after, .grp-h .chev, .grp-h .name, .grp-h .branch, .grp-h .count, .grp-h .add { display: none !important; }
   .vine, .vine.helpers { margin: 0; }
   .vine .node { padding: 1px 0; }
-  .vine .node::before, .vine .node::after, .vine .leaf, .sess.helper { display: none; }
-  .sess { grid-template-columns: 26px; justify-content: center; padding: 4px 0; }
-  .sess .t, .sess .meta, .sess .doing { display: none; }
+  .vine.helpers .node { padding: 0; }
+  .vine .node::before, .vine .node::after, .vine .leaf, #path .sess.helper, #path .sess:has(+ .vine.helpers)::after { display: none; }
+  #path .sess { grid-template-columns: 26px; justify-content: center; padding: 4px 0; }
+  #path .sess > .face { grid-row: 1; }
+  #path .sess .t, #path .sess .meta, #path .sess .doing, #path .sess .spec { display: none; }
 }
 
 /* Garden cards: acting on a mochi without leaving the garden. Same plain chrome as the panel. */
@@ -267,12 +337,13 @@ button:hover { color: #fff; background: #222; }
 .wn-v { color: #8a7f72; font-size: 11px; letter-spacing: .1em; margin: 14px 0 2px; }
 .wn-headline { color: #fff6ea; font-size: 15px; font-weight: bold; margin-bottom: 14px; }
 .wn-feature { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; align-items: center; padding: 12px; margin-bottom: 12px; background: #1f1b18; border: 1px solid #2e2924; border-radius: 10px; }
+.wn-feature:not(:has(.wn-shot)) { grid-template-columns: 1fr; }
 .wn-title { color: #f0be5a; font-weight: bold; margin-bottom: 5px; }
 .wn-desc { color: #b8ada0; line-height: 1.5; font-size: 12px; }
 .wn-shot { border-radius: 8px; overflow: hidden; border: 1px solid #3a332c; box-shadow: 0 6px 18px #0008; background: #171513; }
 .wn-shot img { display: block; width: 100%; }
 .wn-legend { display: grid; gap: 2px; margin-top: 10px; }
-.wn-light-row.sess { display: flex; align-items: center; gap: 8px; min-height: 0; padding: 2px 0; cursor: default; color: #cfc6ba; font-size: 12px; }
+.wn-light-row.sess { display: flex; align-items: center; gap: 8px; min-height: 0; padding: 2px 0; border: 1px solid transparent; cursor: default; color: #cfc6ba; font-size: 12px; }
 .wn-light-row .light { flex: none; }
 .wn-ba { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
 .wn-ba s { color: #7d7266; }

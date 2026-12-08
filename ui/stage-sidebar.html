@@ -7,9 +7,17 @@
   #path .foot, #path .grass { display: none; }
 </style></head>
 <body><div id="app" class="terminal-only"><nav id="path"></nav></div>
+<script>
+// the long scene has a git branch and a folded project, which sidebar.js reads as it loads
+if (new URLSearchParams(location.search).get('scene') === 'long') {
+  localStorage.setItem('mg.folded', JSON.stringify(['/Users/you/code/crate-shop']));
+  window.__TAURI__ = { core: { invoke: async (cmd) => (cmd === 'git_branch' ? 'feature/shadow-ranking-v2' : null) }, event: { listen: async () => () => {}, emitTo: async () => {} }, app: { getVersion: async () => null }, window: { getCurrentWindow: () => undefined } };
+}
+</script>
 <script type="module">
 // Stages the real sidebar (ui/sidebar.js) with made-up sessions, for the what's-new screenshots.
-//   ?scene=lights | rename
+//   ?scene=lights | rename | long (long names, a branch, a folded project, an ended session)
+//   &hover=N shows the Nth row (from 0) as if the pointer were on it; &hover=gN the Nth project
 import { tabs, ui } from './state.js';
 import { renderPath } from './sidebar.js';
 const scene = new URLSearchParams(location.search).get('scene') || 'lights';
@@ -19,17 +27,34 @@ const mk = (id, cwd, flavour, title, extra) => {
   tabs.set(id, { tab: id, plot, started: Date.now() });
 };
 if (scene === 'lights') {
-  mk('a', 'skyline', 'matcha', 'Gift size tuning', { activity: 'working', doing: 'reading GiftScale.luau' });
-  mk('b', 'skyline', 'strawberry', 'Deploy access', { bubble: '?', pending: { kind: 'ask', question: 'Publish to the live place now?' } });
-  mk('c', 'unboxing', 'mango', 'Event earnings', { bubble: '!' });
-  mk('e', 'unboxing', 'soda', 'Crate prices');
-  mk('d', 'mochi-garden', 'vanilla', 'Session folders', { helpers: [{ id: 'h1', label: 'Explore', state: 'working', doing: 'searching sidebar.js' }] });
+  mk('a', 'skyline', 'matcha', 'Gift size tuning', { activity: 'working', doing: 'reading GiftScale.luau', model: 'claude-opus-5-5', effortLevel: 'xhigh' });
+  mk('b', 'skyline', 'strawberry', 'Deploy access', { bubble: '?', pending: { kind: 'ask', question: 'Publish to the live place now?' }, model: 'claude-fable-5-2', effortLevel: 'high' });
+  mk('c', 'unboxing', 'mango', 'Event earnings', { bubble: '!', model: 'claude-sonnet-5-5', effortLevel: 'medium' });
+  mk('e', 'unboxing', 'soda', 'Crate prices', { model: 'claude-haiku-5-5', effortLevel: 'low' });
+  mk('d', 'mochi-garden', 'vanilla', 'Session folders', { model: 'claude-opus-5-5', effortLevel: 'max', helpers: [{ id: 'h1', label: 'Explore', state: 'working', doing: 'searching sidebar.js' }] });
+} else if (scene === 'long') {
+  mk('a', 'build-and-crush-backend', 'ube', 'Shadow ranking against the live feed', { activity: 'working', doing: 'Run the ranking comparison over the last seven days of feed data', model: 'claude-opus-5-5', effortLevel: 'xhigh', helpers: [{ id: 'h1', label: 'Compare lookalike copies across builds', state: 'working', doing: 'searching for copies_by_build in the jobs module' }], doneHelpers: [{ id: 'h2', label: 'Explore' }] });
+  mk('b', 'build-and-crush-backend', 'soda', 'Deploy access', { bubble: '?', pending: { kind: 'perm', tool: 'Bash', detail: 'npm run deploy -- --production --force' }, model: 'some-very-long-custom-model-identifier-2026', effortLevel: 'max' });
+  mk('c', 'build-and-crush-backend', 'mango', 'A session with no model yet');
+  mk('f', 'build-and-crush-backend', 'vanilla', 'Packed up for the night', { live: false, model: 'claude-haiku-5-5', effortLevel: 'low' });
+  mk('d', 'crate-shop', 'strawberry', 'Folded away', { bubble: '!' });
+  mk('e', 'crate-shop', 'matcha', 'Folded too');
 } else {
   mk('a', 'skyline', 'matcha', 'Gift size tuning', { activity: 'working', doing: 'thinking…' });
   mk('b', 'skyline', 'ube', 'Deploy access check');
 }
 ui.activeTab = 'a';
 renderPath();
+// a pointer that isn't there: every :hover rule again as .fake-hover, on the row asked for
+const hover = new URLSearchParams(location.search).get('hover');
+if (hover != null) {
+  const sheet = [...document.styleSheets].find((s) => (s.href || '').includes('style.css'));
+  for (const r of [...sheet.cssRules]) {
+    if (r instanceof CSSStyleRule && r.selectorText.includes(':hover')) sheet.insertRule(r.cssText.replace(r.selectorText, r.selectorText.replaceAll(':hover', '.fake-hover')), sheet.cssRules.length);
+  }
+  const at = hover.startsWith('g') ? document.querySelectorAll('.grp-h')[+hover.slice(1)] : document.querySelectorAll('.sess')[+hover];
+  at?.classList.add('fake-hover');
+}
 if (scene === 'rename') {
   const row = document.querySelectorAll('.sess')[1];
   row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));

@@ -139,6 +139,9 @@ async fn hook(State(app): State<AppHandle>, UrlPath(tab): UrlPath<String>, Json(
         out["tokens"] = json!(scan.total());
         out["delta"] = json!(scan.total().saturating_sub(before));
         out["first"] = json!(first);
+        if let Some(m) = &scan.model {
+            out["model"] = json!(m);
+        }
         if let Some(t) = &scan.title {
             out["title"] = json!(t);
         }
@@ -229,7 +232,7 @@ pub fn poll_transcripts(app: AppHandle) {
             let before = scan.total();
             scan.read(Path::new(&path));
             if scan.total() != before {
-                let _ = app.emit("tokens", json!({ "tab": tab, "tokens": scan.total(), "delta": scan.total().saturating_sub(before), "title": scan.title }));
+                let _ = app.emit("tokens", json!({ "tab": tab, "tokens": scan.total(), "delta": scan.total().saturating_sub(before), "title": scan.title, "model": scan.model }));
             }
             follow_attach(&app, &tab, scan);
         }
@@ -406,6 +409,8 @@ pub struct Scan {
     partial: String,
     usage: HashMap<String, u64>,
     pub title: Option<String>,
+    /// The model of the main conversation's latest reply ("claude-opus-5-5").
+    pub model: Option<String>,
     /// Whether `title` is a /rename; Claude Code keeps re-appending its AI title after one, which mustn't win.
     custom: bool,
     /// Short id of a background job this session's /resume attached to ("... running in the background (88bda10c)").
@@ -446,6 +451,9 @@ impl Scan {
                     let id = m["id"].as_str().or(e["requestId"].as_str()).or(e["uuid"].as_str()).unwrap_or("");
                     if n > 0 && !id.is_empty() {
                         self.usage.insert(id.to_string(), n);
+                    }
+                    if let Some(model) = m["model"].as_str().filter(|s| s.starts_with("claude")) {
+                        self.model = Some(model.to_string());
                     }
                 }
                 Some("ai-title") => {

@@ -44,3 +44,11 @@ test("the what's-new card lists only the versions since the one you had", async 
   assert.deepEqual(changesSince('0.1.8', '0.1.12').map((c) => c.version), ['0.1.12', '0.1.9']);
   assert.deepEqual(changesSince('0.1.12', '0.1.12'), []);
 });
+
+test('a model id becomes a short label in its family', async () => {
+  const { modelLabel } = await import('../ui/sidebar.js');
+  assert.deepEqual(modelLabel('claude-opus-5-5'), { family: 'opus', label: 'Opus 5.5' });
+  assert.deepEqual(modelLabel('claude-fable-5-2[1m]'), { family: 'fable', label: 'Fable 5.2' });
+  assert.deepEqual(modelLabel('claude-sonnet-4-20250514'), { family: 'sonnet', label: 'Sonnet 4' });
+  assert.equal(modelLabel(null), null);
+});

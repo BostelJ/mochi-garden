@@ -26,6 +26,10 @@ export function onHook(ev) {
 
   const bubbleBefore = p.bubble;
   const now = performance.now() / 1000;
+  // the main conversation's model (from its transcript, hooks.rs) and effort (the hooks carry it;
+  // a helper's own effort doesn't count)
+  if (ev.model) p.model = ev.model;
+  if (raw.effort?.level && !raw.agent_id) p.effortLevel = raw.effort.level;
   // Tool use inside a subagent is its helper's work, not the parent's (which may be done and
   // waiting with a "!"), so it only wakes the helper.
   if (raw.agent_id && (ev.event === 'PreToolUse' || ev.event === 'PostToolUse')) {
@@ -182,6 +186,7 @@ export function onTokens(ev) {
   applyTokens(t.plot, ev.tokens, !!t.plot.adopting);
   t.plot.adopting = false;
   if (ev.title) t.plot.title = ev.title;
+  if (ev.model) t.plot.model = ev.model;
   save();
 }
 

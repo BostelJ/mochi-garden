@@ -19,6 +19,9 @@ interface Plot {
   /** a few words boiled down from `title` (titles.js), and the title it came from */
   shortTitle?: string | null;
   shortFrom?: string | null;
+  /** the main conversation's model id and effort level, as last seen */
+  model?: string | null;
+  effortLevel?: string | null;
   /** its first real request, to help name it */
   firstPrompt?: string | null;
   /** a name the session gave its mochi (build.js name) */

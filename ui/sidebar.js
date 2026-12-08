@@ -209,7 +209,7 @@ function spriteCanvas(src, w, h) {
 
 // The faces keep hopping in step through a redraw (the list is rebuilt on every hook): each
 // animation starts as far into its loop as the clock says.
-const PERIODS = { working: 640, asking: 900, idle: 4200 };
+const PERIODS = { working: 640, asking: 900, idle: 4200, rustle: 1280 };
 function inStep(node, kind) {
   const ms = PERIODS[kind];
   if (ms) node.style.animationDelay = `-${Math.round(performance.now() % ms)}ms`;
@@ -247,8 +247,7 @@ function lineOf(p, kind) {
     return 'needs you';
   }
   if (kind === 'working') return p.doing || 'thinking…';
-  if (kind === 'done') return 'done! have a look';
-  return null;
+  return null; // done: the gold ! and the bubble on its face already say so
 }
 
 // The light beside a session: green while it or its helpers work, orange when it needs you, a
@@ -258,6 +257,32 @@ export function lightOf(kind) {
   if (kind === 'asking') return 'orange';
   if (kind === 'done') return 'gold';
   return 'red';
+}
+
+// "claude-opus-5-5" -> { family: 'opus', label: 'Opus 5.5' }; anything else as it is.
+export function modelLabel(id) {
+  const m = /claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(String(id || ''));
+  if (!m) return id ? { family: 'other', label: String(id) } : null;
+  const name = m[1][0].toUpperCase() + m[1].slice(1);
+  return { family: m[1], label: `${name} ${m[2]}${m[3] ? '.' + m[3] : ''}` };
+}
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+// Under a session: its model as a chip in the family's colour, and its effort as five pips.
+/** @param {Plot} p */
+function specOf(p) {
+  const model = modelLabel(p.model);
+  const level = EFFORTS.indexOf(p.effortLevel || '');
+  if (!model && level < 0) return null;
+  const spec = el('span', 'spec');
+  if (model) spec.appendChild(el('span', `model ${model.family}`, model.label));
+  if (level >= 0) {
+    const pips = el('span', 'effort');
+    for (let i = 0; i < EFFORTS.length; i++) pips.appendChild(el('i', i <= level ? 'on' : ''));
+    pips.title = `effort: ${p.effortLevel}`;
+    spec.appendChild(pips);
+  }
+  return spec;
 }
 
 // Right-click a session to name it yourself; an empty name goes back to the automatic one.
@@ -296,9 +321,16 @@ function sessionNode(t, last) {
   const p = t.plot;
   const kind = kindOf(p);
   const li = el('li', 'node' + (last ? ' last' : ''));
-  li.appendChild(el('i', 'leaf'));
+  // the mochi's colour, for its row, its flower on the vine and its helpers
+  li.style.setProperty('--fl', (FLAVOURS[p.flavour] || FLAVOURS.terracotta).b);
+  const leaf = el('i', 'leaf');
+  if (kind === 'working') {
+    // its leaf rustles in time with the hops
+    leaf.classList.add('rustle');
+    inStep(leaf, 'rustle');
+  }
+  li.appendChild(leaf);
   const row = el('div', `sess ${kind}` + (t.tab === ui.activeTab && !AgentView ? ' active' : ''));
-  row.style.setProperty('--fl', (FLAVOURS[p.flavour] || FLAVOURS.terracotta).b);
   row.appendChild(faceOf(p, kind));
   row.appendChild(el('span', 't', titleOf(p)));
   const meta = el('span', 'meta');
@@ -319,6 +351,8 @@ function sessionNode(t, last) {
   row.appendChild(meta);
   const line = lineOf(p, kind);
   if (line) row.appendChild(el('span', 'doing', line));
+  const spec = specOf(p);
+  if (spec) row.appendChild(spec);
   row.title = [p.title, shortPath(p.cwd)].filter(Boolean).join('\n');
   row.onclick = () => select(t.tab);
   row.oncontextmenu = (e) => {
@@ -413,8 +447,16 @@ export function renderPath() {
     h.appendChild(el('span', 'name', g.name));
     const branch = branchOf(g.key);
     if (branch) h.appendChild(el('span', 'branch', branch));
-    const busy = g.tabs.filter((t) => statusOf(t.plot)[1]).length;
-    h.appendChild(el('span', 'count', shut ? `${g.tabs.length}${busy ? ' ·' + busy + '!' : ''}` : ''));
+    // folded: its sessions' lights in a row, so you still see who is working and who wants you
+    const count = el('span', 'count');
+    if (shut) {
+      const lights = g.tabs.map((t) => lightOf(kindOf(t.plot)));
+      for (const l of lights.slice(0, 8)) count.appendChild(el('i', `pip ${l}`, l === 'orange' || l === 'gold' ? '!' : ''));
+      if (lights.length > 8) count.appendChild(el('span', '', `+${lights.length - 8}`));
+      const say = { green: 'working', orange: 'needs you', gold: 'done, not looked at yet', red: 'idle' };
+      count.title = Object.entries(say).map(([l, word]) => [lights.filter((x) => x === l).length, word]).filter(([n]) => n).map(([n, word]) => `${n} ${word}`).join(' · ');
+    }
+    h.appendChild(count);
     const add = el('button', 'add', '+');
     add.title = `New session in ${shortPath(g.key)}`;
     add.onclick = (e) => {
