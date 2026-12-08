@@ -251,11 +251,12 @@ function lineOf(p, kind) {
   return null;
 }
 
-// The light beside a session: green while it or its helpers work, orange when it needs you, red
-// when there's nothing going on.
+// The light beside a session: green while it or its helpers work, orange when it needs you, a
+// gold ! when it finished and you haven't looked yet, red when there's nothing going on.
 export function lightOf(kind) {
   if (kind === 'working') return 'green';
   if (kind === 'asking') return 'orange';
+  if (kind === 'done') return 'gold';
   return 'red';
 }
 
@@ -304,9 +305,9 @@ function sessionNode(t, last) {
   // a light for how it's doing: green working (itself or its helpers), an orange ! when it needs
   // you, red when everything is done
   const light = lightOf(kind);
-  const lamp = el('span', `light ${light}`, light === 'orange' ? '!' : '');
+  const lamp = el('span', `light ${light}`, light === 'orange' || light === 'gold' ? '!' : '');
   const since = Date.now() - (p.lastStop || p.lastEvent || t.started);
-  lamp.title = light === 'green' ? 'working' : light === 'orange' ? 'needs you' : `${kind === 'ended' ? 'ended' : 'done'} · ${ago(since)}${ago(since) === 'now' ? '' : ' ago'}`;
+  lamp.title = light === 'green' ? 'working' : light === 'orange' ? 'needs you' : light === 'gold' ? `done ${ago(since)}${ago(since) === 'now' ? '' : ' ago'}, not looked at yet` : `${kind === 'ended' ? 'ended' : 'done'} · ${ago(since)}${ago(since) === 'now' ? '' : ' ago'}`;
   meta.appendChild(lamp);
   const x = el('button', 'x', '×');
   x.title = 'End this session (its mochi packs up; resume the session to bring it back)';

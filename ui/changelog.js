@@ -9,13 +9,13 @@
  */
 export const CHANGES = [
   {
-    // 0.1.10's changes too: they came out before this card existed, so most people never saw them
-    version: '0.1.11',
+    // 0.1.10's changes too (0.1.11 was never published): they came out before this card existed
+    version: '0.1.12',
     headline: 'see how every session is doing at a glance',
     features: [
       {
         title: 'A light for each session',
-        text: 'Green while it (or its helpers) work, a shaking orange ! when it needs you, red when it is all done. A reply that ends by asking you something counts as needing you.',
+        text: "Green while it (or its helpers) work, a shaking orange ! when it needs you, a gold ! when it finished and you haven't looked yet, red when it is all done. A reply that ends by asking you something counts as needing you.",
         img: 'art/news/0.1.10-lights.png',
         demo: 'lights',
       },

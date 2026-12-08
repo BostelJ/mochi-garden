@@ -7,10 +7,11 @@ import assert from 'node:assert/strict';
 const { lightOf } = await import('../ui/sidebar.js');
 const { nameOf, rename, titleOf } = await import('../ui/titles.js');
 
-test('a session is green while working, an orange ! when it needs you, red otherwise', () => {
+test('a session is green while working, an orange ! when it needs you, a gold ! when unseen, red otherwise', () => {
   assert.equal(lightOf('working'), 'green');
   assert.equal(lightOf('asking'), 'orange');
-  for (const k of ['done', 'idle', 'ended']) assert.equal(lightOf(k), 'red');
+  assert.equal(lightOf('done'), 'gold'); // finished, not looked at yet
+  for (const k of ['idle', 'ended']) assert.equal(lightOf(k), 'red');
 });
 
 test('your own name wins, then the short name for the current title, then the title', () => {
@@ -39,7 +40,7 @@ test('a reply ending in a question to you counts as needing you', async () => {
 test("the what's-new card lists only the versions since the one you had", async () => {
   const { changesSince, compareVersions } = await import('../ui/changelog.js');
   assert.equal(compareVersions('0.1.10', '0.1.9'), 1);
-  assert.deepEqual(changesSince('0.1.10', '0.1.11').map((c) => c.version), ['0.1.11']);
-  assert.deepEqual(changesSince('0.1.8', '0.1.11').map((c) => c.version), ['0.1.11', '0.1.9']);
-  assert.deepEqual(changesSince('0.1.11', '0.1.11'), []);
+  assert.deepEqual(changesSince('0.1.10', '0.1.12').map((c) => c.version), ['0.1.12']);
+  assert.deepEqual(changesSince('0.1.8', '0.1.12').map((c) => c.version), ['0.1.12', '0.1.9']);
+  assert.deepEqual(changesSince('0.1.12', '0.1.12'), []);
 });

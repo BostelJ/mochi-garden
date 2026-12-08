@@ -45,7 +45,7 @@ function pixels(src, w, h) {
 // The three lights, live, with what each one means.
 function lightsDemo() {
   const box = el('div', 'wn-legend');
-  for (const [cls, mark, label] of [['green', '', 'working'], ['orange', '!', 'needs you'], ['red', '', 'all done']]) {
+  for (const [cls, mark, label] of [['green', '', 'working'], ['orange', '!', 'needs you'], ['gold', '!', "finished, you haven't looked yet"], ['red', '', 'all done']]) {
     const row = el('div', 'sess wn-light-row');
     row.append(el('span', `light ${cls}`, mark), el('span', '', label));
     box.appendChild(row);
