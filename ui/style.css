@@ -317,6 +317,29 @@ button:hover { color: #fff; background: #222; }
 .card-buttons { display: flex; flex-wrap: wrap; gap: 4px 8px; }
 .card-buttons .primary, .modal-buttons .primary { color: #8fc78f; }
 
+/* The [+] menu (newmenu.js): a plain new session, a folder from the system's dialog, or one of
+   the folders worked in lately. In the sidebar's warm chrome, whichever [+] opened it. */
+.nm { position: fixed; z-index: 15; width: 316px; padding: 6px; background: #1b1815; border: 1px solid #3a332c; border-radius: 12px; box-shadow: 0 16px 44px #000c, 0 2px 6px #0008, inset 0 1px 0 #ffffff0a; font: 13px var(--mono); color: #cfc6ba; user-select: none; outline: none; animation: nm-in 130ms ease-out; }
+@keyframes nm-in { from { transform: translateY(-4px); opacity: 0; } }
+.nm-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 9px; align-items: center; min-height: 32px; padding: 4px 9px 4px 7px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.nm-row canvas { justify-self: center; image-rendering: pixelated; }
+.nm-row.new canvas { width: 26px; height: 22px; }
+.nm-row.open canvas { width: 22px; height: 18px; }
+.nm-row.recent canvas { width: 22px; height: 20px; }
+.nm-row .t { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.nm-row .t b { font-weight: normal; color: #cfc6ba; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.nm-row.recent .t b { font-weight: bold; color: #e9dfd2; letter-spacing: .02em; }
+.nm-row .in { color: #6f665c; font-size: 11px; overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; min-width: 0; }
+.nm-row .hint { color: #7d7266; font-size: 11px; }
+.nm-row.on { background: linear-gradient(#27221e, #231f1b); border-color: #39322b; box-shadow: inset 0 1px 0 #ffffff0b; }
+.nm-row.on .t b { color: #fff6ea; }
+.nm-row.on .hint { color: #9b8f81; }
+.nm-row:active { transform: translateY(1px); }
+.nm-cap { display: flex; align-items: center; gap: 8px; margin: 7px 9px 3px 8px; color: #8a7f72; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.nm-cap::after { content: ''; flex: 1; height: 1px; background: repeating-linear-gradient(90deg, #332c25 0 3px, #0000 3px 6px); }
+.nm-foot { display: flex; gap: 14px; margin-top: 6px; padding: 7px 9px 3px; border-top: 1px solid #2b2621; color: #7d7266; font-size: 10px; }
+.nm-open { color: #fff6ea !important; background: #26221e !important; }
+
 /* Dialogs (closing the app, the weekly harvest). */
 .modal-back { position: fixed; inset: 0; z-index: 20; background: #00000088; display: flex; align-items: center; justify-content: center; }
 .modal { width: 420px; background: #141414; border: 1px solid #3a3a3a; padding: 16px 18px; font: 13px var(--mono); color: var(--text); }

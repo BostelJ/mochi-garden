@@ -7,6 +7,7 @@
 
 import { AgentView, closeAgent, openAgent } from './agentview.js';
 import { renderCalendar } from './calendar.js';
+import { toggleNewMenu } from './newmenu.js';
 import { closeTab, newSession, select, statusOf, toggleTerminalOnly } from './sessions.js';
 import { FLAVOURS, FLAVOUR_ORDER, OUTLINE, gridCanvas, miniSprite, mochiSprite } from './sprites.js';
 import { $, tabs, ui } from './state.js';
@@ -405,7 +406,7 @@ function build() {
   const tools = el('span', 'tools');
   const add = el('button', 'add', '[+]');
   add.title = 'New Claude Code session (Ctrl+T)';
-  add.onclick = () => newSession();
+  add.onclick = () => toggleNewMenu(add);
   const back = el('button', 'back', '[garden]');
   back.onclick = () => toggleTerminalOnly();
   tools.append(add, back);

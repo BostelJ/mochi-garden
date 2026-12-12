@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>new menu stage</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { margin: 0; background: #141414; }
+  .fake-term { flex: 1; padding: 14px 16px; color: #8a8a8a; font: 13px var(--mono); line-height: 1.5; white-space: pre; }
+  #garden-wrap { background: #a6c172; }
+</style></head>
+<body>
+<div id="app">
+  <nav id="path"></nav>
+  <main id="garden-wrap"></main>
+  <aside id="panel">
+    <header>
+      <span id="count">SESSIONS (3)</span>
+      <span class="tools">
+        <button class="toggle">[ some ]</button>
+        <button class="toggle off">[ quality ]</button>
+        <button class="toggle">[ free time ]</button>
+        <button class="toggle">[ tray ]</button>
+        <button id="new" title="New Claude Code session (Ctrl+T)">[ + new ]</button>
+        <button id="terminal-only">[ terminal only ]</button>
+      </span>
+    </header>
+    <div id="terms"><div class="fake-term">╭─ Claude Code ───────────────────────────────╮
+│ ~/code/skyline                              │
+╰─────────────────────────────────────────────╯
+
+> tune the gift sizes
+
+⏺ Reading GiftScale.luau…</div>
+      <div id="empty" class="hidden">
+        <p>no sessions yet</p>
+        <p class="dim">start a session to plant your first seed</p>
+        <button id="new2">[ + new session ]</button>
+      </div>
+    </div>
+  </aside>
+</div>
+<script>
+// Stages the real [+] menu (ui/newmenu.js) with made-up folders, to look at it in a browser.
+//   ?in=sidebar (terminal only, the default) | panel (beside the garden) | empty (no sessions yet)
+//   &recent=N how many recent folders (default 6; 0 for none)   &at=N the row the keys are on
+const q = new URLSearchParams(location.search);
+const H = '/Users/you/';
+const now = Date.now();
+const RECENT = [
+  ['code/unboxing', 4 * 60e3], ['Documents/TrampolineObby', 22 * 3600e3], ['code/mochi-garden', 2 * 86400e3],
+  ['code/skyline', 2 * 86400e3 + 3600e3], ['code/analytics', 29 * 86400e3], ['code/build-and-crush-backend-service', 41 * 86400e3],
+  ['code/verdict', 50 * 86400e3], ['code/curator', 60 * 86400e3], ['code/eyes', 70 * 86400e3],
+].slice(0, +(q.get('recent') ?? 6)).map(([p, t]) => ({ path: H + p, at: now - t }));
+localStorage.removeItem('mg.picked');
+window.__TAURI__ = { core: { invoke: async (cmd) => (cmd === 'recent_projects' ? RECENT : cmd === 'git_branch' ? 'main' : null) }, event: { listen: async () => () => {}, emitTo: async () => {} }, app: { getVersion: async () => null }, window: { getCurrentWindow: () => undefined } };
+</script>
+<script type="module">
+import { tabs, ui } from './state.js';
+import { renderPath } from './sidebar.js';
+import { refreshRecent, toggleNewMenu } from './newmenu.js';
+const q = new URLSearchParams(location.search);
+const where = q.get('in') || 'sidebar';
+const H = '/Users/you/code/';
+const mk = (id, cwd, flavour, title, extra) => {
+  const plot = { id, cwd: H + cwd, flavour, title, shortTitle: title, shortFrom: title, live: true, activity: 'idle', bubble: null, built: true, lastStop: Date.now() - 4 * 60e3, ...extra };
+  tabs.set(id, { tab: id, plot, started: Date.now() });
+};
+if (where !== 'empty') {
+  mk('a', 'skyline', 'matcha', 'Gift size tuning', { activity: 'working', doing: 'reading GiftScale.luau', model: 'claude-opus-5-5', effortLevel: 'xhigh' });
+  mk('b', 'skyline', 'strawberry', 'Deploy access', { bubble: '?', pending: { kind: 'ask', question: 'Publish to the live place now?' }, model: 'claude-fable-5-2', effortLevel: 'high' });
+  mk('c', 'unboxing', 'mango', 'Event earnings', { bubble: '!', model: 'claude-sonnet-5-5', effortLevel: 'medium' });
+  ui.activeTab = 'a';
+} else {
+  document.querySelector('.fake-term').remove();
+  document.querySelector('#empty').classList.remove('hidden');
+}
+if (where === 'sidebar') document.querySelector('#app').classList.add('terminal-only');
+renderPath();
+// the stage keeps the menu up when the window loses focus (a screenshot tool takes it)
+addEventListener('blur', (e) => e.stopImmediatePropagation(), true);
+await refreshRecent();
+const anchor = where === 'sidebar' ? document.querySelector('#path .head .add') : where === 'empty' ? document.querySelector('#new2') : document.querySelector('#new');
+for (const b of [anchor]) b.onclick = () => toggleNewMenu(b);
+toggleNewMenu(anchor);
+const at = +(q.get('at') || 0);
+for (let i = 0; i < at; i++) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+</script></body></html>

@@ -9,8 +9,8 @@ release is in [RELEASING.md](RELEASING.md).
   `main.js`, and every file imports what it uses. `tauri.js` is the bridge to the Rust side (and a
   no-op outside the app, so the modules also load in Node).
   - Sessions: `state.js` (plots, tabs, the tab in front), `persist.js` (garden.json),
-    `sessions.js` (open/end/switch, the session list), `events.js` (hooks, tokens, the session
-    registry), `titles.js` (session names), `demo.js` (MOCHI_DEMO), `main.js` (startup and wiring).
+    `sessions.js` (open/end/switch, the session list), `newmenu.js` (the `[+]` menu: where a new
+    session starts), `events.js` (hooks, tokens, the session registry), `titles.js` (session names), `demo.js` (MOCHI_DEMO), `main.js` (startup and wiring).
   - The garden: `garden.js` (world, camera, mochis), `farm.js` (land, coins, crops), `build.js`
     (the sessions' garden tools), `pieces.js`, `wardrobe.js`, `desk.js`, `town.js`, `sky.js`,
     `seeds.js`, `helpers.js`, `social.js`, `rewards.js`, `harvest.js`, `cards.js`, `usage.js`.
@@ -105,7 +105,13 @@ SubagentStop brings it home with its transcript's tokens.
   `tools/extract_sprites.py` (cuts every object out, measuring the fake-pixel size from outlines).
   Detailed small things don't survive that sampling, so the desk and typewriter are hand-pixelled
   in code (`ui/desk.js`); `node tools/render_desk.mjs <png>` renders them for a quick look.
-- New session: `[ + new ]` or Ctrl+T. Click a mochi to open its terminal. Only open sessions are in
+- New session: `[ + new ]` or Ctrl+T opens a menu (`ui/newmenu.js`): a plain new session (in the
+  home folder), `open folder…` (the system's folder dialog) or one of the folders worked in lately,
+  which come from Claude Code's prompt history (`~/.claude/history.jsonl`, `src/recent.rs`) plus the
+  folders picked in the menu. Arrow keys and Enter choose; the shortcut again or Esc closes it. A
+  project's own `+` in the sidebar still opens a session there at once.
+  `ui/stage-newmenu.html?in=sidebar|panel|empty` stages the menu in a browser.
+- Click a mochi to open its terminal. Only open sessions are in
   the garden: ending one (`x`, Ctrl+Shift+W, `/exit`) closes its tab and its mochi packs up and walks
   off; its garden is kept, and resuming that session (`/resume`, `--continue`, attaching to a
   background job) walks it back in. `/clear` packs the old conversation away and a new mochi arrives.

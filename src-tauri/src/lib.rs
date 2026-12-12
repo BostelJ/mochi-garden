@@ -6,6 +6,7 @@ mod hooks;
 mod mcp;
 mod overlay;
 mod pty;
+mod recent;
 mod titles;
 mod update;
 mod usage;
@@ -239,6 +240,7 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             ptys: Mutex::new(HashMap::new()),
             hook_port: Mutex::new(0),
@@ -288,7 +290,9 @@ pub fn run() {
             git_branch,
             agent_log,
             usage::usage_live,
-            usage::usage_days
+            usage::usage_days,
+            recent::recent_projects,
+            recent::pick_folder
         ])
         .build(context)
         .expect("error while building Mochi Garden");

@@ -9,6 +9,18 @@
  */
 export const CHANGES = [
   {
+    version: '0.1.14',
+    headline: 'start a session right where you work',
+    features: [
+      {
+        title: 'A menu on [+]',
+        text: 'The [+] buttons and Cmd+T now ask where to start: a plain new session, any folder you choose, or one of the folders you worked in lately, newest first. Arrow keys and Enter pick one.',
+        img: 'art/news/0.1.14-newmenu.png',
+      },
+    ],
+    small: [],
+  },
+  {
     version: '0.1.13',
     headline: 'a calmer, prettier sidebar',
     features: [

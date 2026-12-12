@@ -11,6 +11,7 @@ import { Sound, nextSoundMode, setPref } from './rewards.js';
 import { closeTab, markSeen, newSession, pickPlot, resendOverlay, renderList, select, sendAway, sendOverlaySettings, showTerminalOnly, syncSize, toggleTerminalOnly } from './sessions.js';
 import { $, FreeTime, Quality, TerminalOnly, Tray, plots, tabOfPlot, tabs, ui } from './state.js';
 import { emitTo, invoke, listen } from './tauri.js';
+import { refreshRecent, toggleNewMenu } from './newmenu.js';
 import { onAppShortcut, onCloseRequested } from './terminal.js';
 import { showWhatsNew } from './whatsnew.js';
 import { onUpdateFailed, onUpdateReady, watchForUpdates } from './update.js';
@@ -46,15 +47,17 @@ import * as m_desk from './desk.js';
 import * as m_update from './update.js';
 import * as m_sidebar from './sidebar.js';
 import * as m_agentview from './agentview.js';
-/** @type {any} */ (globalThis).mochi = Object.assign({}, m_build, m_cards, m_demo, m_events, m_farm, m_garden, m_harvest, m_persist, m_pieces, m_rewards, m_sessions, m_sprites, m_state, m_terminal, m_town, m_usage, m_calendar, m_wardrobe, m_helpers, m_seeds, m_social, m_sky, m_desk, m_update, m_sidebar, m_agentview);
+import * as m_newmenu from './newmenu.js';
+/** @type {any} */ (globalThis).mochi = Object.assign({}, m_build, m_cards, m_demo, m_events, m_farm, m_garden, m_harvest, m_persist, m_pieces, m_rewards, m_sessions, m_sprites, m_state, m_terminal, m_town, m_usage, m_calendar, m_wardrobe, m_helpers, m_seeds, m_social, m_sky, m_desk, m_update, m_sidebar, m_agentview, m_newmenu);
 
 async function main() {
   await load();
   Garden.allPlots = plots;
   Garden.plots = plots.filter((p) => !p.away);
   initGarden($('#garden'), pickPlot);
-  $('#new').onclick = () => newSession();
-  $('#new2').onclick = () => newSession();
+  $('#new').onclick = () => toggleNewMenu($('#new'));
+  $('#new2').onclick = () => toggleNewMenu($('#new2'));
+  refreshRecent(); // so the menu's first opening has its folders already
   const toggle = (btn, obj, key, after) => {
     const show = () => btn.classList.toggle('off', !obj.on);
     btn.onclick = () => {
