@@ -3,8 +3,11 @@
 //!   MOCHI_STAGE=<garden.json> cargo run -- --snap out.png   draws that garden, with nothing running
 
 mod app;
+mod desktop;
+mod dialogs;
 mod sessions;
 mod term;
+mod termview;
 mod ui;
 
 use app::App;

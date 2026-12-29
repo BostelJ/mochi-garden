@@ -81,6 +81,19 @@ impl Raster {
         }
     }
 
+    /// Copy a picture with nothing see-through in it, whole rows at a time (the meadow).
+    pub fn copy(&mut self, src: &Raster, x: i32, y: i32) {
+        let (x, y) = (x - self.origin.0, y - self.origin.1);
+        let (x0, x1) = (x.max(0), (x + src.w).min(self.w));
+        for to in y.max(0)..(y + src.h).min(self.h) {
+            if x0 < x1 {
+                let (d, s) = (((to * self.w + x0) * 4) as usize, (((to - y) * src.w + x0 - x) * 4) as usize);
+                let n = ((x1 - x0) * 4) as usize;
+                self.px[d..d + n].copy_from_slice(&src.px[s..s + n]);
+            }
+        }
+    }
+
     pub fn blit(&mut self, src: &Raster, x: i32, y: i32) {
         self.blit_part(src, (0, 0, src.w, src.h), x, y, 1.0);
     }
@@ -164,6 +177,19 @@ mod tests {
         r.fill(99, 49, 2, 2, rgb(0xff0000));
         r.blit(&Raster::grid(&["a"], |_| Some(rgb(0x0000ff))), 103, 53);
         assert_eq!((r.at(0, 0), r.at(1, 1), r.at(3, 3)), ([255, 0, 0, 255], [0; 4], [0, 0, 255, 255]));
+    }
+
+    #[test]
+    fn copying_whole_rows_gives_the_same_picture_as_drawing_them() {
+        let mut meadow = Raster::new(9, 7);
+        (0..63).for_each(|i| meadow.fill(i % 9, i / 9, 1, 1, rgb(0x010203 * i as u32)));
+        for origin in [(0, 0), (-2, -3), (4, 5), (20, 0)] {
+            let mut a = Raster { origin, ..Raster::new(6, 5) };
+            let mut b = a.clone();
+            a.blit(&meadow, 0, 0);
+            b.copy(&meadow, 0, 0);
+            assert!(a == b, "{origin:?}");
+        }
     }
 
     #[test]

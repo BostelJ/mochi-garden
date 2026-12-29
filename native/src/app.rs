@@ -18,6 +18,8 @@ use mochi_core::words::project_name;
 use rune::{Key, KeyEvent, Pixels, Tx, Waker};
 use serde::{Deserialize, Serialize};
 
+use crate::desktop::Desktop;
+use crate::dialogs::{self, Dialogs};
 use crate::sessions::Sessions;
 use crate::term::{self, Held, Press, Size, Terminal};
 use crate::ui::CELL;
@@ -66,14 +68,16 @@ pub struct App {
     pub now: f64,
     /// where the pointer is over the garden
     pub pointer: (f32, f32),
-    backend: Option<Arc<Backend>>,
+    pub dialogs: Dialogs,
+    pub desktop: Desktop,
+    pub backend: Option<Arc<Backend>>,
     news: (Sender<Message>, Receiver<Message>),
     launched: (Sender<Launched>, Receiver<Launched>),
     titled: (Sender<(String, String, Option<String>)>, Receiver<(String, String, Option<String>)>),
     found: (Sender<(String, Option<String>)>, Receiver<(String, Option<String>)>),
     asking: HashSet<String>,
     branch_at: HashMap<String, f64>,
-    waker: Option<Waker>,
+    pub waker: Option<Waker>,
     last_step: Option<f64>,
     next_step: f64,
     save_at: f64,
@@ -99,7 +103,7 @@ impl App {
             s: Sessions::new(world, backend.clone(), (CELL.0 as f64, CELL.1 as f64)),
             scene: Scene::default(), garden: Pixels::new(), prefs, days: BTreeMap::new(), branches: HashMap::new(),
             term_room: Cell::new(size), garden_room: Cell::new((0.0, 0.0, 2.0)),
-            layer: Pixels::new(), canvas: Raster::new(1, 1), stepped: None, now: 0.0, pointer: (0.0, 0.0),
+            layer: Pixels::new(), canvas: Raster::new(1, 1), stepped: None, now: 0.0, pointer: (0.0, 0.0), dialogs: Dialogs::default(), desktop: Desktop::default(),
             backend, news: channel(), launched: channel(), titled: channel(), found: channel(),
             asking: HashSet::new(), branch_at: HashMap::new(), waker: None,
             last_step: None, next_step: 0.0, save_at: 0.0, wheel: 0.0, cam: (0.0, 0.0, 0.0),
@@ -262,7 +266,7 @@ impl App {
         }
         self.canvas.clear();
         t.fx.draw(&mut self.canvas, now);
-        t.fx.sounds.clear();
+        self.desktop.play(&[], &[], &std::mem::take(&mut t.fx.sounds));
         self.layer.set(size.0 as u32, size.1 as u32, self.canvas.px.clone());
         self.stepped = busy.then_some(now);
         if busy {
@@ -287,8 +291,7 @@ impl App {
         }
         w.looking_at = self.s.active.as_ref().and_then(|id| self.s.tabs.iter().find(|t| t.id == *id)).map(|t| t.plot.clone());
         w.update(dt, now, ms);
-        w.sounds.clear();
-        self.s.chimes.clear();
+        self.desktop.play(&std::mem::take(&mut w.sounds), &std::mem::take(&mut self.s.chimes), &[]);
         let busy = w.busy(now);
         self.next_step = now + if self.prefs.quality { 0.0 } else if busy { 1.0 / 30.0 } else { 1.0 / 15.0 };
         tx.wake_at(self.next_step.max(now + 0.001));
@@ -390,6 +393,9 @@ impl App {
 
     /// The app's own keys, which the terminal never sees; then everything else goes to the program.
     pub fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
+        if dialogs::key(self, ev, tx) {
+            return true;
+        }
         let m = ev.mods;
         let ids: Vec<String> = self.s.tabs.iter().map(|t| t.id.clone()).collect();
         let mac = cfg!(target_os = "macos");

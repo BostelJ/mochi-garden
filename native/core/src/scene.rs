@@ -35,6 +35,15 @@ pub struct Scene {
     grass: Option<(i32, Raster)>,
     /// what's in view, one pixel per art pixel; its origin is its place in the world
     pub frame: Option<Raster>,
+    sun: Sun,
+}
+
+/// The sun's glow over the view, kept until the light or the view moves on.
+#[derive(Default)]
+struct Sun {
+    /// what it was worked out for
+    seen: [f64; 7],
+    glow: Vec<[u8; 4]>,
 }
 
 /// JavaScript's rounding, which the art was made with: halves go up.
@@ -73,7 +82,7 @@ impl Scene {
             Some(g) if g.0 == step => g.1,
             _ => meadow::grass(WORLD_COLS, WORLD_ROWS, &meadow::season(week)),
         };
-        f.blit(&grass, 0, 0);
+        f.copy(&grass, 0, 0);
         self.grass = Some((step, grass));
 
         let total = w.total() as u64;
@@ -95,7 +104,7 @@ impl Scene {
         w.dust.iter().for_each(|d| f.fill(px(d.x), px(d.y), 1, 1, d.ink));
         seeds_in_the_air(&mut f, w, t);
         weather(&mut f, w, t);
-        light(&mut f, w, &here, total, t, ms);
+        light(&mut f, &mut self.sun, w, &here, total, t, ms);
         self.frame = Some(f);
     }
 }
@@ -380,7 +389,7 @@ fn add(f: &mut Raster, (x0, y0, w, h): (i32, i32, i32, i32), colour: [f64; 3], g
 }
 
 /// The time of day, the sun's warm side, lanterns at night, and a sunrise for a new window.
-fn light(f: &mut Raster, w: &World, here: &[&Plot], total: u64, t: f64, ms: f64) {
+fn light(f: &mut Raster, kept: &mut Sun, w: &World, here: &[&Plot], total: u64, t: f64, ms: f64) {
     let left = w.usage.five_left(ms / 1000.0);
     let tint = between(&LIGHT, left).map(|c| (c + 0.5).floor() as u32);
     if tint.iter().any(|c| *c < 255) {
@@ -397,7 +406,21 @@ fn light(f: &mut Raster, w: &World, here: &[&Plot], total: u64, t: f64, ms: f64)
     if sun > 0.0 {
         // it rises on the left and sets on the right as the window is used
         let (sx, sy, r) = (v.x + v.w * (0.05 + 0.9 * (1.0 - left)), v.y - v.h * 0.2, v.w.max(v.h) * 0.9);
-        add(f, whole, warm, |x, y| sun * (1.0 - (x - sx).hypot(y - sy) / r));
+        let seen = [sun, sx, sy, f.origin.0 as f64, f.origin.1 as f64, f.w as f64, f.h as f64];
+        if kept.seen != seen {
+            kept.seen = seen;
+            kept.glow = (0..f.w * f.h)
+                .map(|i| {
+                    let (x, y) = ((f.origin.0 + i % f.w) as f64 + 0.5, (f.origin.1 + i / f.w) as f64 + 0.5);
+                    let k = (sun * (1.0 - (x - sx).hypot(y - sy) / r)).max(0.0);
+                    let [r, g, b] = warm.map(|c| (c * k) as u8);
+                    [r, g, b, 0]
+                })
+                .collect();
+        }
+        for (p, glow) in f.px.as_chunks_mut::<4>().0.iter_mut().zip(&kept.glow) {
+            *p = std::array::from_fn(|i| p[i].saturating_add(glow[i]));
+        }
     }
     let dark = night(left);
     if dark > 0.0 {
