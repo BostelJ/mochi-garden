@@ -9,6 +9,7 @@ edition = "2024"
 [dependencies]
 # Rune is pre-release and changes daily: always one exact version, moved on purpose.
 rune = { git = "https://github.com/anomalyco/rune", rev = "9f5126a8ce8e92dda7b061b36487900e30b3219a" }
+mochi-core = { path = "core" }
 alacritty_terminal = "0.26.0"
 portable-pty = "0.9"
 
@@ -20,3 +21,4 @@ lto = "thin"
 strip = "debuginfo"
 
 [workspace]
+members = ["core"]

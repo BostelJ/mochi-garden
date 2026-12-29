@@ -71,7 +71,7 @@ impl Raster {
         let c = ink.channels();
         for y in y0..y1 {
             let row = ((y * self.w + x0) * 4) as usize..((y * self.w + x1) * 4) as usize;
-            for p in self.px[row].chunks_exact_mut(4) {
+            for p in self.px[row].as_chunks_mut::<4>().0 {
                 over(p, c);
             }
         }
@@ -98,7 +98,7 @@ impl Raster {
             let s = ((from * src.w + sx + i0) * 4) as usize;
             let d = ((to * self.w + x + i0) * 4) as usize;
             let n = ((i1 - i0) * 4) as usize;
-            for (d, s) in self.px[d..d + n].chunks_exact_mut(4).zip(src.px[s..s + n].chunks_exact(4)) {
+            for (d, s) in self.px[d..d + n].as_chunks_mut::<4>().0.iter_mut().zip(src.px[s..s + n].as_chunks::<4>().0) {
                 let a = if alpha >= 1.0 { s[3] } else { (s[3] as f32 * alpha.max(0.0)).round() as u8 };
                 over(d, [s[0], s[1], s[2], a]);
             }
@@ -114,10 +114,10 @@ impl Raster {
 
 /// Lay a colour over a pixel.
 #[inline]
-fn over(p: &mut [u8], c: [u8; 4]) {
+fn over(p: &mut [u8; 4], c: [u8; 4]) {
     match c[3] {
         0 => {}
-        255 => p.copy_from_slice(&c),
+        255 => *p = c,
         a => {
             let (sa, da) = (a as f32 / 255.0, p[3] as f32 / 255.0);
             let out = sa + da * (1.0 - sa);

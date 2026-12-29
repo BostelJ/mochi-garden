@@ -259,10 +259,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mochi-core"
+version = "0.1.14"
+
+[[package]]
 name = "mochi-native"
 version = "0.1.14"
 dependencies = [
  "alacritty_terminal",
+ "mochi-core",
  "portable-pty",
  "rune",
 ]

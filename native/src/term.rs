@@ -9,9 +9,11 @@ use std::sync::{Arc, Mutex};
 
 use alacritty_terminal::event::{Event, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::{Column, Line};
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::{Config, Term, TermMode};
 use alacritty_terminal::vte::ansi::{Color as Ansi, CursorShape, NamedColor, Processor};
+use mochi_core::typefx::Look;
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 pub const FG: u32 = 0xd8d8d8;
@@ -190,6 +192,18 @@ impl Terminal {
         (c.cursor.shape != CursorShape::Hidden && (0..self.size.rows as i32).contains(&row)).then_some((c.cursor.point.column.0, row as usize))
     }
 
+    /// What stands around the caret, for the typing effects. None while scrolled back.
+    pub fn look(&self) -> Option<Look> {
+        let (col, row) = self.caret().filter(|_| self.term.grid().display_offset() == 0)?;
+        let cell = |row: usize, col: usize| &self.term.grid()[Line(row as i32)][Column(col)];
+        let said = |row: usize, cols: std::ops::Range<usize>| -> String {
+            cols.map(|c| cell(row, c)).filter(|c| !c.flags.contains(Flags::WIDE_CHAR_SPACER)).map(|c| c.c).collect()
+        };
+        let above = if row == 0 { String::new() } else { said(row - 1, col.saturating_sub(2)..(col + 2).min(self.size.cols)) };
+        let wide = col > 0 && cell(row, col - 1).flags.contains(Flags::WIDE_CHAR_SPACER);
+        Some(Look { col, row, left: said(row, 0..col), above, wide })
+    }
+
     /// The screen, row by row, as runs. Blank stretches with no background are left out.
     pub fn runs(&self) -> Vec<Run> {
         let content = self.term.renderable_content();
@@ -254,7 +268,7 @@ impl Run {
     /// together: any other character may come from another font with another width, and gets a
     /// place of its own so it can't push the rest of the row along.
     fn joins(&self, next: &Run) -> bool {
-        let kind = |s: &str| s.chars().next_back().map_or(0, |c| if c.is_ascii() { 1 } else if ('\u{2500}'..='\u{259f}').contains(&c) { 2 } else { 0 });
+        let kind = |s: &str| s.chars().next_back().map_or(0, |c| if c.is_ascii() { 1 } else if ('\u{2500}'..='\u{257f}').contains(&c) { 2 } else if block(c).is_some() { 3 } else { 0 });
         let same = kind(&self.text);
         same != 0
             && same == kind(&next.text)
@@ -293,6 +307,29 @@ fn colour(c: Ansi, set: &alacritty_terminal::term::color::Colors, bold: bool) ->
         Ansi::Named(n) if (n as usize) < 16 => Some(indexed(n as usize)),
         Ansi::Named(_) => Some(FG),
     }
+}
+
+/// Block characters (▀ ▙ █ ░ …) as rectangles, in fractions of a cell: x, y, width, height, and how
+/// solid. A font draws them a hair off the grid, which leaves gaps in pictures made of them.
+pub fn block(c: char) -> Option<Vec<[f32; 5]>> {
+    let n = (c as u32).checked_sub(0x2580).filter(|n| *n < 32)?;
+    let whole = |solid: f32| vec![[0.0, 0.0, 1.0, 1.0, solid]];
+    Some(match n {
+        0 => vec![[0.0, 0.0, 1.0, 0.5, 1.0]],
+        // lower eighths up to the full block, then left ones shrinking
+        1..=8 => vec![[0.0, 1.0 - n as f32 / 8.0, 1.0, n as f32 / 8.0, 1.0]],
+        9..=15 => vec![[0.0, 0.0, (16 - n) as f32 / 8.0, 1.0, 1.0]],
+        16 => vec![[0.5, 0.0, 0.5, 1.0, 1.0]],
+        17..=19 => whole((n - 16) as f32 / 4.0),
+        20 => vec![[0.0, 0.0, 1.0, 0.125, 1.0]],
+        21 => vec![[0.875, 0.0, 0.125, 1.0, 1.0]],
+        // quarters: upper left 1, upper right 2, lower left 4, lower right 8
+        _ => {
+            let quarters = [4, 8, 1, 13, 9, 7, 11, 2, 6, 14][n as usize - 22];
+            let at = [(1, 0.0, 0.0), (2, 0.5, 0.0), (4, 0.0, 0.5), (8, 0.5, 0.5)];
+            at.iter().filter(|q| quarters & q.0 != 0).map(|q| [q.1, q.2, 0.5, 0.5, 1.0]).collect()
+        }
+    })
 }
 
 /// A key the terminal understands, whatever window toolkit it came from.
@@ -403,6 +440,23 @@ mod tests {
     }
 
     #[test]
+    fn the_typing_effects_see_what_is_around_the_caret() {
+        let l = screen("────────\r\n❯ hi漢").look().unwrap();
+        assert_eq!((l.col, l.row, l.left.as_str(), l.above.as_str(), l.wide), (6, 1, "❯ hi漢", "────", true));
+    }
+
+    #[test]
+    fn block_characters_cover_the_part_of_the_cell_they_are_named_for() {
+        // how much of the cell each covers, by its Unicode name
+        let area = |c| block(c).unwrap().iter().map(|b| b[2] * b[3] * b[4]).sum::<f32>();
+        for (c, want) in [('▀', 0.5), ('▁', 0.125), ('█', 1.0), ('▉', 0.875), ('▏', 0.125), ('▐', 0.5), ('░', 0.25), ('▓', 0.75), ('▖', 0.25), ('▙', 0.75), ('▚', 0.5), ('▛', 0.75), ('▜', 0.75), ('▝', 0.25), ('▞', 0.5), ('▟', 0.75)] {
+            assert_eq!(area(c), want, "{c}");
+        }
+        assert_eq!(block('▝').unwrap(), [[0.5, 0.0, 0.5, 0.5, 1.0]]);
+        assert_eq!((block('─'), block('a')), (None, None));
+    }
+
+    #[test]
     fn a_hidden_caret_is_not_drawn() {
         assert_eq!(screen("hi\x1b[?25l").caret(), None);
     }
@@ -428,7 +482,7 @@ mod tests {
         let (tx, rx) = channel();
         let mut cmd = CommandBuilder::new("/bin/sh");
         cmd.args(["-c", "read line; echo \"got $line\""]);
-        let mut t = Terminal::spawn(Size { cols: 40, rows: 6 }, cmd, Path::new("/"), move || drop(tx.send(()))).unwrap();
+        let mut t = Terminal::spawn(Size { cols: 40, rows: 6 }, cmd, Path::new("/"), move || { let _ = tx.send(()); }).unwrap();
         t.send(b"mochi\r".to_vec());
         for _ in 0..20 {
             let _ = rx.recv_timeout(std::time::Duration::from_millis(250));
