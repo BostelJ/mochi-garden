@@ -179,5 +179,7 @@ interface Tab {
   fit: any;
   el: HTMLElement;
   li: HTMLElement | null;
+  /** the typing effects over it (typefx.js) */
+  fx?: { reset(): void, dispose(): void };
   started: number;
 }

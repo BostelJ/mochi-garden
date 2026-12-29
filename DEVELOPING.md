@@ -13,7 +13,7 @@ release is in [RELEASING.md](RELEASING.md).
     session starts), `events.js` (hooks, tokens, the session registry), `titles.js` (session names), `demo.js` (MOCHI_DEMO), `main.js` (startup and wiring).
   - The garden: `garden.js` (world, camera, mochis), `farm.js` (land, coins, crops), `build.js`
     (the sessions' garden tools), `pieces.js`, `wardrobe.js`, `desk.js`, `town.js`, `sky.js`,
-    `seeds.js`, `helpers.js`, `social.js`, `rewards.js`, `harvest.js`, `cards.js`, `usage.js`.
+    `typefx.js` (typing effects over the terminal), `seeds.js`, `helpers.js`, `social.js`, `rewards.js`, `harvest.js`, `cards.js`, `usage.js`.
 - `npm run check`: TypeScript checks the JavaScript through its JSDoc (`tsconfig.json`; the core
   shapes, like `Plot` and `Piece`, are in `ui/types.d.ts`). Nothing is compiled.
 - `npm test`: Node's test runner on the garden's rules (`tests/`): coins, building and removing,

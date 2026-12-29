@@ -49,6 +49,10 @@ button:hover { color: #fff; background: #222; }
 #terms { flex: 1; position: relative; min-height: 0; }
 .term { position: absolute; inset: 6px 4px 4px 10px; display: none; }
 .term.active { display: block; }
+/* typing effects (typefx.js): a see-through layer over the terminal */
+.typefx { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.typefx canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.typefx span { position: absolute; font: bold 13px var(--mono); text-align: center; white-space: pre; will-change: transform, opacity; text-shadow: 0 0 6px currentColor; }
 .xterm-viewport::-webkit-scrollbar { width: 8px; background: var(--bg); }
 .xterm-viewport::-webkit-scrollbar-thumb { background: #2e2e2e; }
 #empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }

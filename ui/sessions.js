@@ -12,6 +12,7 @@ import { AgentView, closeAgent } from './agentview.js';
 import { renderPath } from './sidebar.js';
 import { Titles, titleOf } from './titles.js';
 import { IS_MAC, makeTerminal } from './terminal.js';
+import { attachTypeFx } from './typefx.js';
 
 export function nextFlavour() {
   const used = new Set(plots.filter((p) => p.live).map((p) => p.flavour));
@@ -114,7 +115,9 @@ export async function newSession(resumePlot, cwd) {
   el.className = 'term';
   $('#terms').appendChild(el);
   const { term, fit } = makeTerminal(el);
+  /** @type {Tab} */
   const t = { tab, plot, term, fit, el, li: null, started: Date.now() };
+  t.fx = attachTypeFx(term, el, () => t.plot);
   tabs.set(tab, t);
   select(tab);
   fit.fit();
@@ -145,6 +148,7 @@ export function closeTab(tab) {
   if (!t) return;
   if (AgentView?.tab === tab) closeAgent(true);
   invoke('pty_kill', { tab }).catch(() => {});
+  t.fx?.dispose();
   t.term.dispose();
   t.el.remove();
   tabs.delete(tab);

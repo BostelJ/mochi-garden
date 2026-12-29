@@ -9,7 +9,7 @@ import { checkHarvest } from './harvest.js';
 import { load, restoreIds, save } from './persist.js';
 import { Sound, nextSoundMode, setPref } from './rewards.js';
 import { closeTab, markSeen, newSession, pickPlot, resendOverlay, renderList, select, sendAway, sendOverlaySettings, showTerminalOnly, syncSize, toggleTerminalOnly } from './sessions.js';
-import { $, FreeTime, Quality, TerminalOnly, Tray, plots, tabOfPlot, tabs, ui } from './state.js';
+import { $, FreeTime, Quality, TerminalOnly, Tray, TypeFx, plots, tabOfPlot, tabs, ui } from './state.js';
 import { emitTo, invoke, listen } from './tauri.js';
 import { refreshRecent, toggleNewMenu } from './newmenu.js';
 import { onAppShortcut, onCloseRequested } from './terminal.js';
@@ -85,6 +85,7 @@ async function main() {
   };
   showSound();
   toggle($('#tray'), Tray, 'mg.tray', sendOverlaySettings);
+  toggle($('#typefx'), TypeFx, 'mg.typefx', () => TypeFx.on || tabs.forEach((t) => t.fx?.reset()));
   toggle($('#quality'), Quality, 'mg.quality', () => Garden.wake?.());
   const sendFreeTime = () => invoke('set_free_time', { on: FreeTime.on }).catch(() => {});
   toggle($('#free'), FreeTime, 'mg.freetime', sendFreeTime);
