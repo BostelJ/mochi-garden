@@ -38,11 +38,14 @@ pub struct Raster {
     pub h: i32,
     /// RGBA, straight alpha, row by row
     pub px: Vec<u8>,
+    /// The place its top left stands for: a view of a bigger world is drawn on in the world's own
+    /// coordinates, and what falls outside is left out.
+    pub origin: (i32, i32),
 }
 
 impl Raster {
     pub fn new(w: i32, h: i32) -> Raster {
-        Raster { w, h, px: vec![0; (w * h * 4) as usize] }
+        Raster { w, h, px: vec![0; (w * h * 4) as usize], origin: (0, 0) }
     }
 
     /// A sprite from rows of letters: `ink` says each letter's colour (None: see-through).
@@ -63,6 +66,7 @@ impl Raster {
     }
 
     pub fn fill(&mut self, x: i32, y: i32, w: i32, h: i32, ink: Ink) {
+        let (x, y) = (x - self.origin.0, y - self.origin.1);
         let (x0, x1) = (x.max(0), (x + w).min(self.w));
         let (y0, y1) = (y.max(0), (y + h).min(self.h));
         if x0 >= x1 {
@@ -84,6 +88,7 @@ impl Raster {
     /// Copy `part` (x, y, w, h) of a sprite to (x, y), all of it `alpha` see-through.
     pub fn blit_part(&mut self, src: &Raster, part: (i32, i32, i32, i32), x: i32, y: i32, alpha: f32) {
         let (sx, sy, w, h) = part;
+        let (x, y) = (x - self.origin.0, y - self.origin.1);
         for j in 0..h {
             let (from, to) = (sy + j, y + j);
             if from < 0 || from >= src.h || to < 0 || to >= self.h {
@@ -151,6 +156,14 @@ mod tests {
         r.blit(&sprite, -5, 0);
         r.blit(&sprite, 9, 9);
         assert_eq!(r.at(3, 0), [0; 4]);
+    }
+
+    #[test]
+    fn a_view_of_a_bigger_world_keeps_only_what_is_in_it() {
+        let mut r = Raster { origin: (100, 50), ..Raster::new(4, 4) };
+        r.fill(99, 49, 2, 2, rgb(0xff0000));
+        r.blit(&Raster::grid(&["a"], |_| Some(rgb(0x0000ff))), 103, 53);
+        assert_eq!((r.at(0, 0), r.at(1, 1), r.at(3, 3)), ([255, 0, 0, 255], [0; 4], [0, 0, 255, 255]));
     }
 
     #[test]

@@ -28,6 +28,7 @@ const KEY: u32 = 0x3d4045;
 const PAPER: Ink = rgb(0xfbf8f0);
 const TYPED: Ink = rgb(0x8a8478);
 
+#[derive(Clone, Debug, PartialEq)]
 pub struct Typewriter {
     col: u32,
     line: u32,
@@ -41,6 +42,7 @@ pub struct Typewriter {
     pages: Vec<Page>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
 struct Page {
     x: i32,
     y: i32,

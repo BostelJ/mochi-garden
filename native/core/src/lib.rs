@@ -7,6 +7,7 @@ pub mod life;
 pub mod plot;
 pub mod raster;
 pub mod rng;
+pub mod scene;
 pub mod sprites;
 pub mod tools;
 pub mod typefx;

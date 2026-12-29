@@ -4,6 +4,7 @@
 
 use std::f64::consts::PI;
 
+use crate::art::desk::Typewriter;
 use crate::land::{self, SQUARE_H, SQUARE_W, Taken, crop_stage, pick_crop};
 use crate::plot::{Activity, Bubble, Crop, PLOT_H, PLOT_W, Plot, Spot, WORLD_COLS, WORLD_ROWS, Week};
 use crate::raster::{Ink, rgb};
@@ -40,6 +41,9 @@ pub enum Sound {
     Gift,
     Throw,
     Merge,
+    /// its typewriter
+    Key,
+    Bell,
 }
 
 /// Where a visiting mochi is off to.
@@ -121,6 +125,7 @@ pub struct Life {
     pub pending_agents: Vec<String>,
     /// crops on their way to a neighbour: the plot, and what
     pub errands: Vec<(String, String)>,
+    pub typewriter: Typewriter,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -211,6 +216,8 @@ pub struct World {
     /// something worth saving has changed
     pub dirty: bool,
     pub party_at: Option<f64>,
+    /// the plot of the session in front
+    pub looking_at: Option<String>,
     pub rng: Rng,
     active: bool,
     cam_moving: bool,
@@ -245,6 +252,11 @@ pub fn home(p: &Plot) -> Option<(f64, f64)> {
     Some((x + 18.0, y + if asleep(p) { 37.0 } else { 33.0 }))
 }
 
+/// Where a plot's desk stands: its bottom left, in world pixels.
+pub fn desk_at(x: i32, y: i32) -> (i32, i32) {
+    (x * 16 + 4, y * 16 + 40)
+}
+
 /// An open tab whose claude has stopped (not one walking in or packing up).
 pub fn asleep(p: &Plot) -> bool {
     !p.live && !matches!(p.activity, Activity::Arriving | Activity::Leaving)
@@ -271,7 +283,7 @@ impl World {
             plots, square, week, usage,
             seeds: vec![], dust: vec![], motes: vec![], sounds: vec![],
             cam: Camera { x: 0.0, y: 0.0, zoom: 5.0 }, view: (1050.0, 900.0), scale: 2.0,
-            dirty: false, party_at: None, rng: Rng::new(seed), active: false, cam_moving: false, square_check: -1e9,
+            dirty: false, party_at: None, looking_at: None, rng: Rng::new(seed), active: false, cam_moving: false, square_check: -1e9,
         };
         for i in 0..w.plots.len() {
             w.plots[i].life.seed = w.rng.next() * 6.0;
@@ -404,6 +416,7 @@ impl World {
             } else if p.x.is_some() && still && p.activity == Activity::Working {
                 p.life.build = (p.life.build + dt * 0.06).min(0.9);
             }
+            self.type_on(i, dt, t);
             self.pop_seeds(i, dt, t, ms);
             self.move_helpers(i, dt, t, ms);
         }
@@ -465,6 +478,21 @@ impl World {
             _ => {}
         }
         false
+    }
+
+    /// A working mochi at its desk types, faster when it's working hard.
+    fn type_on(&mut self, i: usize, dt: f64, t: f64) {
+        let p = &self.plots[i];
+        let Some((x, y)) = p.x.zip(p.y) else { return };
+        let typing = (p.built && p.live && p.activity == Activity::Working && at_home(p)).then_some(p.life.effort);
+        let (x, y) = desk_at(x, y);
+        let heard = self.plots[i].life.typewriter.update(typing, x, y, dt, t, || self.rng.next());
+        if heard.key {
+            self.sounds.push(Sound::Key);
+        }
+        if heard.bell {
+            self.sounds.push(Sound::Bell);
+        }
     }
 
     fn job(&mut self, i: usize) -> Option<Job> {
