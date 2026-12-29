@@ -3,6 +3,7 @@
 pub mod art;
 pub mod calendar;
 pub mod land;
+pub mod life;
 pub mod plot;
 pub mod raster;
 pub mod rng;

@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::life::Life;
+
 pub const WORLD_COLS: i32 = 80;
 pub const WORLD_ROWS: i32 = 56;
 /// A garden before anything is built in it, in tiles.
@@ -142,6 +144,9 @@ pub struct Plot {
     pub activity: Activity,
     #[serde(skip)]
     pub bubble: Option<Bubble>,
+    /// what it's up to right now
+    #[serde(skip)]
+    pub life: Life,
 }
 
 impl Plot {
