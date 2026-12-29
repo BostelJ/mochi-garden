@@ -576,6 +576,7 @@ dependencies = [
  "mochi-core",
  "portable-pty",
  "rune",
+ "serde_json",
 ]
 
 [[package]]

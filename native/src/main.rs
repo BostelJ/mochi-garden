@@ -2,6 +2,7 @@
 //!   cargo run -- -- <program> [args]         runs the program (your shell if none is given)
 //!   MOCHI_REPLAY=<file> cargo run -- --snap out.png     draws a recorded screen, with no window
 
+mod sessions;
 mod term;
 
 use std::cell::Cell;
