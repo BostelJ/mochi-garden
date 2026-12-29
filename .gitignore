@@ -5,3 +5,5 @@ src-tauri/target-ship/
 src-tauri/target-*/
 *.log
 .devdata/
+native/target/
+native/core/target/

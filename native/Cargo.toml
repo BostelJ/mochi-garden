@@ -1,0 +1,22 @@
+# Mochi Garden without a browser: the whole page in Rust, drawn on the GPU with Rune.
+[package]
+name = "mochi-native"
+version = "0.1.14"
+description = "Mochi Garden: your Claude Code sessions as a growing pixel garden"
+license = "MIT"
+edition = "2024"
+
+[dependencies]
+# Rune is pre-release and changes daily: always one exact version, moved on purpose.
+rune = { git = "https://github.com/anomalyco/rune", rev = "9f5126a8ce8e92dda7b061b36487900e30b3219a" }
+alacritty_terminal = "0.26.0"
+portable-pty = "0.9"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = "debuginfo"
+
+[workspace]
