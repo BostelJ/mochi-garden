@@ -1,0 +1,39 @@
+grass:12:9:1.5 52a06fd1 -
+grass:12:9:1 52a06fd1 -
+grass:12:9:0.85 f0721da6 -
+grass:12:9:0.7 fcc91bea -
+grass:12:9:0.62 52d8518a -
+grass:12:9:0.5 da0bcba8 -
+grass:12:9:0.36 a6c7c7ee -
+grass:12:9:0.2 bc8f12c0 -
+grass:12:9:0.14 36dced98 -
+grass:12:9:0.07 341a2dcb -
+grass:12:9:0 a58c44de -
+grass:12:9:-1 a58c44de -
+grass:80:56:0.85 58767af2 -
+palette:0 e4eaea f4f7f7 d6dede ffffff cdd6d6 a9b6b1 c3cdc9
+palette:0.04 e1e7e7 f2f6f6 d2dbdb fcfdfd c9d3d1 a5b2ad c0cac6
+palette:0.08 dee4e3 f1f4f4 cfd8d7 fafbfb c5cfcd a0afa9 bcc7c3
+palette:0.12 dbe1e0 eff3f3 cbd5d4 f7f9f9 c1ccc8 9caba5 b9c4c0
+palette:0.16 d7dcd3 ebede6 c7cec7 f2f1ea c1c9bf 9aa59a b7beb3
+palette:0.2 d2d3be e5e2ce c3c5b0 e9e2cd c4c7b1 9a9d87 b6b59d
+palette:0.24 cecaa8 dfd8b6 bfbb9a e1d4b0 c7c5a3 9a9574 b5ab87
+palette:0.28 c9c192 d8ce9f bcb284 d8c593 cac394 9a8d61 b4a271
+palette:0.32 c5b97d d2c387 b8a86d d0b777 cdc186 9a854f b4985b
+palette:0.36 c0b067 ccb96f b49f57 c7a85a d0bf78 9a7d3c b38f45
+palette:0.4 b9b265 c6bb6e ada156 beaa59 c8c075 917f3b aa9245
+palette:0.44 b2b364 bfbe6d a6a355 b5ab59 c1c172 87813b a19546
+palette:0.48 acb562 b9c06d a0a555 acad58 b9c16f 7e833a 989846
+palette:0.52 a5b760 b3c26c 99a854 a3ae58 b2c26c 74853a 8f9b46
+palette:0.56 9eb85f acc56b 92aa53 9ab057 aac369 6b8739 869e47
+palette:0.6 97ba5d a6c76a 8bac52 91b156 a3c466 628938 7da147
+palette:0.64 95bb5d a4c86b 89ae53 8db257 a0c466 5e8b39 79a348
+palette:0.68 97bc60 a5c86d 8baf55 8fb359 a2c569 608c3a 7aa44a
+palette:0.72 99bd62 a7c970 8db058 91b45c a3c56c 628d3c 7ca54b
+palette:0.76 9bbe65 a9c972 8fb15a 93b55e a5c56e 648e3e 7da54d
+palette:0.8 9dbe67 aac974 91b25c 95b660 a7c671 668f3f 7fa64f
+palette:0.84 9fbf6a acc977 94b35f 98b763 a9c673 679041 80a650
+palette:0.88 a1c06c adc979 96b461 9ab865 abc776 699142 82a752
+palette:0.92 a3c16f afca7b 98b563 9cb967 acc779 6b9244 83a854
+palette:0.96 a5c171 b0ca7e 9ab666 9eba6a aec87b 6d9345 85a855
+palette:1 a7c274 b2ca80 9cb768 a0bb6c b0c87e 6f9447 86a957
