@@ -43,9 +43,12 @@ fn init() -> App {
 }
 
 fn setup(a: &mut App, waker: Waker) {
-    if std::env::var_os("MOCHI_STAGE").is_none() {
+    if std::env::var_os("MOCHI_STAGE").is_some() {
+        a.waker = Some(waker);
+    } else {
         a.start(waker);
     }
+    dialogs::begin(a);
 }
 
 fn window(setup: Option<fn(&mut App, Waker)>) -> rune::App<App> {
@@ -56,7 +59,13 @@ fn window(setup: Option<fn(&mut App, Waker)>) -> rune::App<App> {
         on_key: Some(|a: &mut App, ev: &KeyEvent, tx: &mut Tx| a.key(ev, tx)),
         ..AppSpec::new("Mochi Garden (Rust)", (1500.0, 900.0), init, |a: &App, cx: &mut Cx<App>| -> El { ui::view(a, cx) })
     };
-    rune::App::new(spec).on_focus(|a, on, _| a.focus(on)).on_ime(|a, ev, tx| a.ime(ev, tx)).on_quit(|a, _| a.save(false))
+    rune::App::new(spec)
+        .keep_running()
+        .on_focus(|a, on, _| a.focus(on))
+        .on_ime(|a, ev, tx| a.ime(ev, tx))
+        .on_close_request(|a, tx| a.close_asked(tx))
+        .on_quit_request_with_reason(|a, why, tx| a.quit_asked(why, tx))
+        .on_quit(|a, _| a.save(false))
 }
 
 fn main() {
@@ -65,7 +74,7 @@ fn main() {
         if !desktop::first() {
             return;
         }
-        app = desktop::attach(app.keep_running().on_close_request(|a, tx| a.close_asked(tx)).on_reopen(|a, _, _| a.reopened()));
+        app = desktop::attach(app.on_reopen(|a, _, _| a.reopened()));
     }
     app.run();
 }

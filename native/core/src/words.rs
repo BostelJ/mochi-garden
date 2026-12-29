@@ -1,6 +1,7 @@
 //! The words around the garden: what a session is called, what it is doing, which project it is
 //! in, how long ago something was. No state, no drawing.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::sprites::{FLAVOURS, Flavour};
@@ -167,7 +168,7 @@ pub fn tokens(n: f64) -> String {
 }
 
 /// A folder and when it was last worked in (ms).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Recent {
     pub path: String,
     pub at: f64,
@@ -184,81 +185,6 @@ pub fn merge_recent(lists: &[&[Recent]]) -> Vec<Recent> {
         }
     }
     out.sort_by(|a, b| b.at.total_cmp(&a.at));
-    out
-}
-
-/// A line of a helper's conversation.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Said {
-    Prompt,
-    Say,
-    Tool,
-    Result,
-    Error,
-    Report,
-}
-
-/// A transcript's messages as lines to show. `first`: nothing has been shown yet, so a plain user
-/// message is the helper's brief.
-pub fn lines_of(entries: &[Value], first: bool) -> Vec<(Said, String)> {
-    let mut out: Vec<(Said, String)> = Vec::new();
-    let mut skip_next = false;
-    let ours = |t: &str| !t.is_empty() && !t.starts_with('<');
-    for e in entries {
-        let content = &e["content"];
-        let items = content.as_array().map_or(&[][..], |a| a);
-        match e["type"].as_str() {
-            Some("user") => {
-                if let Some(t) = content.as_str().filter(|t| ours(t)) {
-                    out.push((Said::Prompt, t.trim().into()));
-                }
-                for item in items {
-                    match item["type"].as_str() {
-                        Some("text") if ours(text(item, "text")) => out.push((Said::Prompt, text(item, "text").trim().into())),
-                        Some("tool_result") if !std::mem::take(&mut skip_next) => {
-                            let r = &item["content"];
-                            let body = r.as_str().unwrap_or(text(r, "text"));
-                            let total = if r.is_string() { body.split('\n').count() } else { r["lines"].as_u64().unwrap_or(0) as usize };
-                            let shown: Vec<&str> = body.split('\n').filter(|l| !l.trim().is_empty()).take(3).collect();
-                            let mut t = if shown.is_empty() { "(nothing)".into() } else { shown.join("\n") };
-                            if total > shown.len() {
-                                t += &format!("\n… +{} lines", total - shown.len());
-                            }
-                            out.push((if item["is_error"] == true { Said::Error } else { Said::Result }, t));
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            Some("assistant") => {
-                for item in items {
-                    let (name, input) = (text(item, "name"), &item["input"]);
-                    match item["type"].as_str() {
-                        Some("text") if !text(item, "text").trim().is_empty() => out.push((Said::Say, text(item, "text").trim().into())),
-                        Some("tool_use") if name == "SubagentHandback" => {
-                            let m = text(input, "message").trim();
-                            out.push((Said::Report, if m.is_empty() { "(handed back)" } else { m }.into()));
-                            skip_next = true; // its "delivered" receipt
-                        }
-                        Some("tool_use") => {
-                            let what = if text(input, "summary").is_empty() { cut(&describe_tool(input), 120) } else { String::new() };
-                            let name = name.strip_prefix("mcp__").and_then(|n| n.split_once("__")).map_or(name.to_string(), |(server, tool)| format!("{server}: {tool}"));
-                            out.push((Said::Tool, format!("{name}({what})")));
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    // its brief can run long: the first few lines are enough to say what it was sent to do
-    if let (true, Some((Said::Prompt, brief))) = (first, out.first_mut()) {
-        let lines: Vec<&str> = brief.split('\n').collect();
-        if lines.len() > 8 {
-            *brief = format!("{}\n… +{} lines", lines[..8].join("\n"), lines.len() - 8);
-        }
-    }
     out
 }
 
@@ -331,25 +257,5 @@ mod tests {
         let r = |path: &str, at: f64| Recent { path: path.into(), at };
         let merged = merge_recent(&[&[r("/c/skyline", 300.0), r("/c/unboxing", 200.0)], &[r("/c/unboxing/", 900.0), r("/c/new-game", 100.0), r("", 5.0)]]);
         assert_eq!(merged, [r("/c/unboxing", 900.0), r("/c/skyline", 300.0), r("/c/new-game", 100.0)]);
-    }
-
-    #[test]
-    fn a_helpers_conversation_reads_as_lines() {
-        let entries = [
-            json!({"type": "user", "content": "Find which chart library the app uses."}),
-            json!({"type": "user", "content": "<system-reminder>not for showing</system-reminder>"}),
-            json!({"type": "assistant", "content": [{"type": "thinking"}, {"type": "text", "text": "Looking."}, {"type": "tool_use", "name": "Read", "input": {"file_path": "/app/package.json"}}]}),
-            json!({"type": "user", "content": [{"type": "tool_result", "content": {"text": "{\n  \"name\": \"app\",\n  \"deps\": 1\n}", "lines": 40}}]}),
-            json!({"type": "assistant", "content": [{"type": "tool_use", "name": "mcp__garden__build", "input": {}}]}),
-            json!({"type": "user", "content": [{"type": "tool_result", "is_error": true, "content": {"text": "no coins", "lines": 1}}]}),
-        ];
-        let lines = lines_of(&entries, true);
-        assert_eq!(lines.iter().map(|l| l.0).collect::<Vec<_>>(), [Said::Prompt, Said::Say, Said::Tool, Said::Result, Said::Tool, Said::Error]);
-        assert_eq!((lines[2].1.as_str(), lines[4].1.as_str()), ("Read(/app/package.json)", "garden: build()"));
-        assert_eq!(lines[3].1, "{\n  \"name\": \"app\",\n  \"deps\": 1\n… +37 lines");
-        let report = lines_of(&[json!({"type": "assistant", "content": [{"type": "tool_use", "name": "SubagentHandback", "input": {"message": "Chart.js 4."}}]}), json!({"type": "user", "content": [{"type": "tool_result", "content": {"text": "{}", "lines": 1}}]})], false);
-        assert_eq!(report, [(Said::Report, "Chart.js 4.".into())]);
-        let brief = (0..30).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
-        assert!(lines_of(&[json!({"type": "user", "content": brief})], true)[0].1.ends_with("line 7\n… +22 lines"));
     }
 }

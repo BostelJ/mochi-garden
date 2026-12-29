@@ -10,9 +10,10 @@ use mochi_backend::Message;
 use mochi_core::life::Out;
 use mochi_core::plot::Activity;
 use mochi_core::{life, tools, typefx};
-use rune::{AppHandle, CloseResponse, OverlayHandle, Taskbar, TaskbarProgress, Tray, Tx, WindowHandle};
+use rune::{AppHandle, CloseResponse, OverlayHandle, QuitReason, QuitResponse, Taskbar, TaskbarProgress, Tray, Tx, WindowHandle};
 
 use crate::app::{App, IDENTIFIER, Prefs};
+use crate::dialogs;
 use crate::sessions::{Chime, Sessions};
 use peek::{News, Peek, Peeker};
 use sound::{Sounds, Speaker};
@@ -55,7 +56,7 @@ fn overlay(app: &mut rune::App<App>) -> OverlayHandle<Peek> {
     let open = app.handle();
     let peek = app.overlay(Peek::overlay(), Peek::new(move |tab| {
         let tab = tab.to_string();
-        open.update(move |a, _| a.s.select(&tab));
+        open.update(move |a, _| a.select(&tab));
         open.open();
     }));
     let own = peek.clone();
@@ -81,13 +82,23 @@ pub fn attach(mut app: rune::App<App>) -> rune::App<App> {
 }
 
 impl App {
-    /// The window's close button: with sessions open the app lives on in the tray.
+    /// The window's close button: with sessions open you're asked whether to keep them going.
     pub fn close_asked(&mut self, tx: &mut Tx) -> CloseResponse {
-        if self.s.world.plots.iter().any(|p| p.live) {
-            return CloseResponse::Close;
+        if dialogs::may_leave(self, tx) {
+            tx.quit();
         }
-        tx.quit();
         CloseResponse::Defer
+    }
+
+    /// Cmd+Q asks the same, bringing the window back to ask in. A shutdown doesn't wait for that.
+    pub fn quit_asked(&mut self, why: QuitReason, tx: &mut Tx) -> QuitResponse {
+        if why != QuitReason::User || dialogs::may_leave(self, tx) {
+            return QuitResponse::Quit;
+        }
+        if !self.desktop.seen() {
+            self.reopened();
+        }
+        QuitResponse::Defer
     }
 
     /// The Dock icon was clicked, or the app was started a second time.
@@ -298,17 +309,17 @@ mod tests {
     }
 
     #[test]
-    fn closing_keeps_open_sessions_going() {
+    fn closing_asks_only_with_sessions_open() {
         let mut a = app();
         let spec = || rune::AppSpec::new("t", (10.0, 10.0), || App::staged(Saved::default()), |_: &App, _: &mut rune::Cx<App>| rune::el());
-        let close = |a: App| {
+        let asks = |a: App| {
             let mut answer = None;
-            rune::App::new(spec()).with_state(a).headless_runtime((10.0, 10.0), rune::Env::default()).update(|a, tx| answer = Some(a.close_asked(tx)));
+            rune::App::new(spec()).with_state(a).headless_runtime((10.0, 10.0), rune::Env::default()).update(|a, tx| answer = Some((a.close_asked(tx), a.dialogs.modal.is_some())));
             answer.unwrap()
         };
-        assert_eq!(close(app()), CloseResponse::Close, "the app keeps running without its window");
+        assert_eq!(asks(app()), (CloseResponse::Defer, true));
         a.s.tabs.iter().map(|t| t.id.clone()).collect::<Vec<_>>().iter().for_each(|id| a.s.close(id));
-        assert_eq!(close(a), CloseResponse::Defer, "it quits");
+        assert_eq!(asks(a), (CloseResponse::Defer, false), "it quits");
     }
 
     /// The whole desktop with the window behind and the mochis peeking up in its corner, saved in

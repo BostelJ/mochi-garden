@@ -13,10 +13,11 @@ use rune::tok::TextStyle;
 use rune::{Cursor, El, GridRow, ImageFilter, PointerButton, PointerEvent, Tx, WheelEvent, col, el, grid, text};
 
 use crate::app::App;
+use crate::dialogs;
 use crate::pane::CORNER;
 use crate::sessions::Tab;
 use crate::term::{self, BG, FG, Link, Run, Size};
-use crate::ui::{CELL, DIM, FONT, button, c, ink, say};
+use crate::ui::{CELL, DIM, FONT, c, ink, say};
 
 const SELECTED: u32 = 0x3a3a3a;
 
@@ -71,7 +72,7 @@ pub fn view(s: &App, w: f32, h: f32) -> El {
     s.term_room.set(Size { cols: (iw / CELL.0).max(2.0) as usize, rows: (ih / CELL.1).max(1.0) as usize });
     let area = el().key("terminal").size(w, h).clip_x().clip_y().fill(c(BG));
     let Some(t) = s.s.tabs.iter().find(|t| Some(&t.id) == s.s.active.as_ref()) else {
-        return area.child(col().w_full().h_full().center().gap(8.0).child(say("no sessions yet", 13.0, FG)).child(say("start a session to plant your first seed", 13.0, DIM)).child(button("[ + new session ]", true, "New Claude Code session (Cmd+T)", |s| s.open(None, None))));
+        return area.child(col().w_full().h_full().center().gap(8.0).child(say("no sessions yet", 13.0, FG)).child(say("start a session to plant your first seed", 13.0, DIM)).child(dialogs::plus(s, "[ + new session ]", "new-empty")));
     };
     thread_local!(static ROWS: RefCell<Rows> = RefCell::default());
     let rows = ROWS.with(|r| r.borrow_mut().update(t, &s.pane.link));

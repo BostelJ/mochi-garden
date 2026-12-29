@@ -14,7 +14,7 @@ use mochi_core::raster::Raster;
 use mochi_core::scene::Scene;
 use mochi_core::typefx::PX;
 use mochi_core::usage::Usage;
-use mochi_core::words::project_name;
+use mochi_core::words::{Recent, project_name};
 use rune::{Key, KeyEvent, Pixels, Tx, Waker};
 use serde::{Deserialize, Serialize};
 
@@ -44,12 +44,16 @@ pub struct Prefs {
     pub tray: bool,
     /// projects folded shut on the garden path
     pub folded: Vec<String>,
+    /// folders picked with "open folder…", newest first
+    pub picked: Vec<Recent>,
+    /// the version that last ran, for the what's-new card
+    pub seen_version: Option<String>,
     pub usage: Usage,
 }
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { terminal_only: false, quality: false, free_time: true, typing: true, sound: sound::Mode::default(), tray: true, folded: vec![], usage: Usage::default() }
+        Prefs { terminal_only: false, quality: false, free_time: true, typing: true, sound: sound::Mode::default(), tray: true, folded: vec![], picked: vec![], seen_version: None, usage: Usage::default() }
     }
 }
 
@@ -218,6 +222,7 @@ impl App {
         changed |= self.typing(now, tx);
         changed |= self.tend_pane(now, tx);
         changed |= self.step(now, ms, tx);
+        changed |= dialogs::poll(self, now, ms, tx);
         self.desktop.follow(&self.s, &self.prefs, now);
         if self.desktop.update.due(|| self.s.world.plots.iter().any(mochi_core::life::occupied), now) {
             self.install();
@@ -386,13 +391,24 @@ impl App {
         self.save_at = 0.0;
     }
 
-    /// Someone clicked in the garden: its mochi's session comes to the front.
-    pub fn pick(&mut self) {
+    /// Someone clicked in the garden: its mochi's session comes to the front, with a card for
+    /// acting right there; one that's packed up is resumed.
+    pub fn pick(&mut self, tx: &mut Tx) {
         let (x, y) = self.pointer;
-        let plot = self.s.world.at(x as f64, y as f64).map(|i| self.s.world.plots[i].id.clone());
-        if let Some(tab) = self.s.tabs.iter().find(|t| Some(&t.plot) == plot.as_ref()).map(|t| t.id.clone()) {
-            self.s.select(&tab);
+        let Some(p) = self.s.world.at(x as f64, y as f64).map(|i| &self.s.world.plots[i]) else { return };
+        let (plot, asleep) = (p.id.clone(), p.session_id.is_some());
+        if let Some(tab) = self.s.tabs.iter().find(|t| t.plot == plot).map(|t| t.id.clone()) {
+            self.select(&tab);
+            dialogs::card::open(self, plot, tx);
+        } else if asleep {
+            self.open(Some(&plot), None);
         }
+    }
+
+    /// Show a session's terminal; a helper's conversation gives way to it.
+    pub fn select(&mut self, tab: &str) {
+        self.dialogs.helper = None;
+        self.s.select(tab);
     }
 
     /// The app's own keys, which the terminal never sees; then everything else goes to the program.
@@ -407,7 +423,7 @@ impl App {
         if ev.key == Key::Tab && m.ctrl && !ids.is_empty() {
             let at = ids.iter().position(|i| Some(i) == self.s.active.as_ref()).unwrap_or(0);
             let next = (at + if m.shift { ids.len() - 1 } else { 1 }) % ids.len();
-            self.s.select(&ids[next]);
+            self.select(&ids[next]);
             return true;
         }
         if ev.key == Key::Enter && m.cmd && m.shift {
@@ -416,7 +432,7 @@ impl App {
         }
         let letter = |c: char| ev.is_command(c) && (mac || m.shift);
         if letter('t') {
-            self.open(None, None);
+            dialogs::menu::toggle(self, None, tx);
         } else if letter('w') {
             if let Some(id) = self.s.active.clone() {
                 self.s.close(&id);
@@ -427,7 +443,7 @@ impl App {
             self.copy(tx);
         } else if let Some(n) = ('1'..='9').position(|c| ev.is_command(c)).filter(|_| !m.shift) {
             if let Some(id) = ids.get(n) {
-                self.s.select(id);
+                self.select(id);
             }
         } else {
             return self.send_key(ev, tx);
@@ -436,6 +452,9 @@ impl App {
     }
 
     pub fn paste(&mut self, text: Option<&str>) {
+        if self.dialogs.hold_keys() {
+            return;
+        }
         let Some(t) = self.s.current() else { return };
         match text.filter(|s| !s.is_empty()) {
             Some(s) => t.term.paste(s),
@@ -473,6 +492,10 @@ impl App {
 
     /// Something typed: the effects see it, and the program gets it.
     pub fn type_in(&mut self, bytes: Vec<u8>, tx: &mut Tx) {
+        // whatever covers the terminal keeps what you type from it
+        if self.dialogs.hold_keys() {
+            return;
+        }
         let typing = self.prefs.typing;
         let Some(t) = self.s.current() else { return };
         if let (true, Ok(typed)) = (typing, std::str::from_utf8(&bytes)) {
@@ -484,14 +507,21 @@ impl App {
 
     pub fn focus(&mut self, on: bool) {
         self.s.focused = on;
+        if !on {
+            self.dialogs.menu = None;
+        }
         self.s.look();
     }
 
-    /// The session's name: yours, else the short one for its current title, else the title; with
-    /// the mochi's own name in front, if it picked one.
-    pub fn title(p: &Plot) -> String {
+    /// The session's name: yours, else the short one for its current title, else the title.
+    pub fn name(p: &Plot) -> String {
         let auto = || p.short_title.clone().filter(|_| p.short_from == p.title).or(p.title.clone());
-        let name = p.custom_title.clone().or_else(auto).unwrap_or_else(|| "new session".into());
+        p.custom_title.clone().or_else(auto).unwrap_or_else(|| "new session".into())
+    }
+
+    /// The same with the mochi's own name in front, if it picked one.
+    pub fn title(p: &Plot) -> String {
+        let name = App::name(p);
         p.name.as_ref().map_or(name.clone(), |n| format!("{n} · {name}"))
     }
 

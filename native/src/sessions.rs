@@ -53,8 +53,7 @@ pub enum Pending {
 pub enum Chime {
     Ask,
     Done,
-    /// for the week's harvest card
-    #[allow(dead_code)]
+    /// a little run up the scale: the week's harvest, or an update
     Harvest,
 }
 
