@@ -6,11 +6,11 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use alacritty_terminal::vte::ansi::CursorShape;
-use mochi_core::typefx::{GHOST, Ghost, PX};
+use mochi_core::typefx::{Letter, PX, fire};
 use rune::shape::Shape;
 use rune::text::{Span, advance};
 use rune::tok::TextStyle;
-use rune::{Cursor, El, GridRow, ImageFilter, PointerButton, PointerEvent, Tx, WheelEvent, col, el, grid, text};
+use rune::{BlendMode, Cursor, El, GridRow, ImageFilter, Pixels, PointerButton, PointerEvent, Tx, WheelEvent, col, el, grid, text};
 
 use crate::app::App;
 use crate::dialogs;
@@ -79,8 +79,8 @@ pub fn view(s: &App, w: f32, h: f32) -> El {
     let mut screen = el().absolute(CORNER.0, CORNER.1).size(iw, ih).child(grid(t.term.size.cols as u16, CELL.0, CELL.1, rows)).children(caret(s, t));
     if let Some(at) = s.stepped {
         let (cw, ch) = (s.canvas.w as f32 * PX as f32, s.canvas.h as f32 * PX as f32);
-        screen = screen.child(el().key("typefx").absolute(0.0, 0.0).size(cw, ch).pixels(&s.layer).image_filter(ImageFilter::Nearest));
-        screen = screen.children(t.fx.ghosts.iter().map(|g| draw_ghost(g, at)));
+        let sparks = el().key("typefx").absolute(0.0, 0.0).size(cw, ch).pixels(&s.layer).image_filter(ImageFilter::Nearest);
+        screen = screen.children(burning(t, at, sparks));
     }
     let pointer = if s.pane.link.is_some() { Cursor::Pointer } else if t.term.listens() { Cursor::Default } else { Cursor::Text };
     // nothing here glides to its place: a caret or a scrollbar is where it is
@@ -179,9 +179,98 @@ fn draw_row(look: &Look, cols: usize) -> GridRow {
     row.shape(shape)
 }
 
-/// A letter you just typed, large and pale, shrinking into the one the terminal drew.
-fn draw_ghost(g: &Ghost, now: f64) -> El {
-    let k = ((now - g.born) / GHOST).clamp(0.0, 1.0);
-    let settled = 1.0 - (1.0 - k).powi(3);
-    el().absolute(g.col as f32 * CELL.0, g.row as f32 * CELL.1).size(CELL.0, CELL.1).scale((g.scale + (1.0 - g.scale) * settled) as f32).opacity((1.0 - settled) as f32).child(text(g.ch.to_string()).font(style(true, false)).color(ink(g.ink)))
+/// A soft round firelight.
+fn halo() -> Pixels {
+    thread_local!(static HALO: Pixels = {
+        let n = 48;
+        let mut px = Vec::with_capacity(n * n * 4);
+        for i in 0..n * n {
+            let at = |v: usize| (v as f32 + 0.5) / n as f32 * 2.0 - 1.0;
+            let k = (1.0 - at(i % n).hypot(at(i / n))).max(0.0);
+            px.extend([255, 122, 28, (k * k * 255.0) as u8]);
+        }
+        Pixels::from_rgba(n as u32, n as u32, px)
+    });
+    HALO.with(Clone::clone)
+}
+
+/// The letters you just typed, over the ones the terminal drew: the light they throw, a bare page
+/// under those still coming down, the sparks, and on top the letters themselves by their heat.
+fn burning(t: &Tab, now: f64, sparks: El) -> Vec<El> {
+    let letters = &t.fx.letters;
+    if letters.is_empty() {
+        return vec![sparks];
+    }
+    let place = |l: &Letter| (l.col as f32 * CELL.0, l.row as f32 * CELL.1, l.cells as f32 * CELL.0);
+    let bare = letters.iter().filter(|l| l.landing(now)).filter_map(|l| {
+        let ((x, y, w), (_, ground)) = (place(l), t.term.cell(l.col, l.row)?);
+        Some(el().absolute(x, y).size(w, CELL.1).fill(c(ground)))
+    });
+    // light adds up, as light does
+    let light = letters.iter().map(|l| {
+        let ((x, y, w), (wide, bright)) = (place(l), l.glow(now));
+        let r = wide as f32 / 2.0;
+        el().absolute(x + w / 2.0 - r, y + CELL.1 / 2.0 - r * 0.8).size(r * 2.0, r * 1.6).pixels(&halo()).image_filter(ImageFilter::Linear).opacity(bright as f32)
+    });
+    let size = |n: usize, cell: f32| n as f32 * cell;
+    let light = el().key("glow").absolute(0.0, 0.0).size(size(t.term.size.cols, CELL.0), size(t.term.size.rows, CELL.1)).blend_mode(BlendMode::PlusLighter).children(light);
+    let hot = letters.iter().filter_map(|l| {
+        let ((x, y, w), heat, scale) = (place(l), l.heat(now), l.scale(now)?);
+        // above the line until it hits, and at the end it fades into the terminal's own
+        let above = ((scale - 1.0).max(0.0) * 7.0) as f32;
+        Some(el().absolute(x, y - above).size(w, CELL.1).scale(scale as f32).opacity((heat * 4.0).min(1.0) as f32).child(text(l.ch.to_string()).font(style(false, false)).color(ink(fire(heat)))))
+    });
+    let mut out: Vec<El> = bare.collect();
+    out.extend([light, sparks]);
+    out.extend(hot);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mochi_core::plot::Saved;
+
+    const LINE: &str = "make the login page load faster and fix the button";
+
+    /// Types `LINE`, a letter every `GAP` seconds from 0.5 s on, as a program that echoes would show it.
+    fn typist(s: &mut App, now: f64, gap: f64) {
+        let done = s.s.current().map_or(0, |t| t.term.row_text(3).chars().count().saturating_sub(2));
+        let due = (((now - 0.5) / gap).floor() + 1.0).max(0.0) as usize;
+        let Some(t) = s.s.current() else { return };
+        if now < 0.4 {
+            if t.term.row_text(3).is_empty() && t.term.size.rows > 5 {
+                t.term.feed("\x1b[2J\x1b[H\x1b[90m● \x1b[0mDone. The tests pass.\r\n\r\n\x1b[90m────────────────────────────────────────────────────────────────────────────────\x1b[0m\r\n❯ ".as_bytes());
+            }
+            return;
+        }
+        // (a trailing space isn't seen in the row, so count by the caret)
+        let done = t.term.look().map_or(done, |l| l.col.saturating_sub(2));
+        for ch in LINE.chars().take(due).skip(done) {
+            t.fx.input(&ch.to_string(), t.term.look().as_ref(), now);
+            t.term.feed(ch.to_string().as_bytes());
+            t.fx.shown(&t.term.look().unwrap(), now);
+        }
+    }
+
+    /// The typing effects at three speeds, a few frames apart, to look at:
+    ///   MOCHI_PICTURES=<folder> cargo test burning_pictures -- --ignored
+    #[test]
+    #[ignore = "draws pictures to look at"]
+    fn burning_pictures() {
+        let dir = std::path::PathBuf::from(std::env::var_os("MOCHI_PICTURES").expect("MOCHI_PICTURES"));
+        let shoot = |name: &str, at: f64, poll: fn(&mut App, f64, &mut Tx) -> bool| {
+            let init = || { let mut s = App::staged(Saved::default()); s.open(None, None); s.s.focused = true; s };
+            let spec = rune::AppSpec::<App> { poll: Some(poll), ..rune::AppSpec::new("typing", (700.0, 130.0), init, |s: &App, _: &mut rune::Cx<App>| view(s, 700.0, 130.0)) };
+            let out = dir.join(format!("{name}.png"));
+            let args = ["--snap", out.to_str().unwrap(), "--at", &at.to_string(), "--size", "700x130", "--scale", "2"].map(String::from);
+            rune::App::new(spec).args(args).try_run().unwrap();
+        };
+        for i in 0..4 {
+            let at = 3.02 + i as f64 * 0.034;
+            shoot(&format!("fast-{i}"), at, |s, now, tx| { typist(s, now, 0.085); s.poll(now, tx) });
+            shoot(&format!("steady-{i}"), at, |s, now, tx| { typist(s, now, 0.18); s.poll(now, tx) });
+            shoot(&format!("slow-{i}"), at, |s, now, tx| { typist(s, now, 0.4); s.poll(now, tx) });
+        }
+    }
 }

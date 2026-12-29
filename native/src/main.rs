@@ -14,7 +14,7 @@ mod ui;
 
 use app::App;
 use mochi_core::plot::{Activity, Bubble, Saved};
-use rune::{AppSpec, Cx, El, KeyEvent, Tx, Waker};
+use rune::{AppSpec, Chrome, Cx, El, KeyEvent, Tx, Waker};
 
 /// A garden to look at: its open sessions as if they were running, with no program behind them.
 fn staged() -> Option<App> {
@@ -59,7 +59,10 @@ fn window(setup: Option<fn(&mut App, Waker)>) -> rune::App<App> {
         on_key: Some(|a: &mut App, ev: &KeyEvent, tx: &mut Tx| a.key(ev, tx)),
         ..AppSpec::new("Mochi Garden (Rust)", (1500.0, 900.0), init, |a: &App, cx: &mut Cx<App>| -> El { ui::view(a, cx) })
     };
+    // the window's own buttons, in the middle of the first line
+    let chrome = Chrome { traffic_lights: Some((14.0, (ui::LIGHTS - Chrome::TRAFFIC_LIGHT) / 2.0)), ..Chrome::DEFAULT };
     rune::App::new(spec)
+        .chrome(chrome)
         .keep_running()
         .on_focus(|a, on, _| a.focus(on))
         .on_ime(|a, ev, tx| a.ime(ev, tx))

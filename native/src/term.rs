@@ -433,9 +433,19 @@ impl Terminal {
         let said = |row: usize, cols: std::ops::Range<usize>| -> String {
             cols.map(|c| cell(row, c)).filter(|c| !c.flags.contains(Flags::WIDE_CHAR_SPACER)).map(|c| c.c).collect()
         };
-        let above = if row == 0 { String::new() } else { said(row - 1, col.saturating_sub(2)..(col + 2).min(self.size.cols)) };
         let wide = col > 0 && cell(row, col - 1).flags.contains(Flags::WIDE_CHAR_SPACER);
-        Some(Look { col, row, left: said(row, 0..col), above, wide })
+        Some(Look { col, row, left: said(row, 0..col), wide })
+    }
+
+    /// The letter in a cell on the screen, and the colour behind it.
+    pub fn cell(&self, col: usize, row: usize) -> Option<(char, u32)> {
+        if col >= self.size.cols || row >= self.size.rows {
+            return None;
+        }
+        let content = self.term.renderable_content();
+        let cell = &self.term.grid()[Line(row as i32 - content.display_offset as i32)][Column(col)];
+        let ground = if cell.flags.contains(Flags::INVERSE) { colour(cell.fg, content.colors, false).unwrap_or(FG) } else { colour(cell.bg, content.colors, false).unwrap_or(BG) };
+        Some((cell.c, ground))
     }
 
     /// The screen, row by row, as runs. Blank stretches with no background are left out.
@@ -704,8 +714,11 @@ mod tests {
 
     #[test]
     fn the_typing_effects_see_what_is_around_the_caret() {
-        let l = screen("────────\r\n❯ hi漢").look().unwrap();
-        assert_eq!((l.col, l.row, l.left.as_str(), l.above.as_str(), l.wide), (6, 1, "❯ hi漢", "────", true));
+        let t = screen("────────\r\n❯ h\x1b[41mi\x1b[0m漢");
+        let l = t.look().unwrap();
+        assert_eq!((l.col, l.row, l.left.as_str(), l.wide), (6, 1, "❯ hi漢", true));
+        assert_eq!([2, 4].map(|col| t.cell(col, 1).unwrap()), [('h', BG), ('漢', BG)]);
+        assert!(t.cell(3, 1).is_some_and(|(ch, ground)| ch == 'i' && ground != BG) && t.cell(999, 1).is_none());
     }
 
     #[test]

@@ -99,6 +99,45 @@ fn heard(rt: &mut Runtime<App>, tab: usize, want: &str) {
     assert_eq!(screen(rt, tab), want, "what the program heard");
 }
 
+// What can be pressed ---------------------------------------------------------------------------
+
+#[test]
+fn whatever_can_be_pressed_turns_the_pointer_into_a_hand() {
+    let mut rt = run(garden());
+    let over = |rt: &mut Runtime<App>, (x, y): (f32, f32)| { rt.pointer_move(x, y); wait(rt, 2); rt.cursor() };
+    let at = rt.find("new-panel").unwrap();
+    assert_eq!(over(&mut rt, at), rune::Cursor::Pointer);
+    // in the garden it's a hand over a mochi and its plot, not over the grass around them
+    let at = mochi_at(&rt, 0);
+    assert_eq!(over(&mut rt, at), rune::Cursor::Pointer);
+    assert_eq!(over(&mut rt, (3.0, 890.0)), rune::Cursor::Default);
+    let mut path = garden();
+    path.prefs.terminal_only = true;
+    let mut rt = run(path);
+    let row = format!("node-{}", rt.state.s.tabs[0].id);
+    for key in ["new-path", &row] {
+        let at = rt.find(key).unwrap();
+        assert_eq!(over(&mut rt, at), rune::Cursor::Pointer, "{key}");
+    }
+    assert_eq!(over(&mut rt, (700.0, 300.0)), rune::Cursor::Text);
+}
+
+#[test]
+fn the_windows_own_buttons_have_their_corner_to_themselves() {
+    let mut s = garden();
+    s.prefs.terminal_only = true;
+    let mut rt = run(s);
+    // the last one ends 74 points in; in full screen they're gone
+    for (lights, y) in [(74.0, crate::ui::LIGHTS / 2.0), (0.0, 22.0)] {
+        rt.set_titlebar_inset(lights);
+        wait(&mut rt, 5);
+        let under: Vec<_> = rt.elements().iter().filter_map(|e| Some((e.text.clone()?, e.rect))).filter(|(_, r)| r[0] < lights && r[1] < crate::ui::LIGHTS).collect();
+        assert!(under.is_empty(), "{under:?}");
+        assert!((rt.find("new-path").unwrap().1 - y).abs() < 2.0);
+        assert!(shows(&rt, "mochi garden"));
+    }
+}
+
 // The menu ------------------------------------------------------------------------------------
 
 fn folder(path: &str, at: f64) -> Recent {

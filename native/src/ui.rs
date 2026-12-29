@@ -11,7 +11,7 @@ use mochi_core::sprites::{FLAVOURS, OUTLINE, Pose, flavour, mini, mochi};
 use mochi_core::usage::{Span, Window};
 use mochi_core::words::{ago, model_label, project_flavour, project_name, short_count, short_path, tokens};
 use rune::tok::{Family, TextStyle};
-use rune::{Anim, Color, Cx, El, ImageFilter, Pixels, PointerEvent, ScrollSpec, Tx, col, el, row, text};
+use rune::{Anim, Color, Cursor, Cx, El, ImageFilter, Pixels, PointerEvent, ScrollSpec, Tx, col, el, row, text};
 
 use crate::app::{App, wall_ms};
 use crate::desktop::sound::Mode;
@@ -29,6 +29,8 @@ pub const DIM: u32 = 0x7a7a7a;
 pub const CREAM: u32 = 0xfff6e2;
 /// The header's height: its title, and two rows of switches.
 const TOP: f32 = 76.0;
+/// The height of the line the window's own buttons are on.
+pub const LIGHTS: f32 = 40.0;
 const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
 pub fn c(hex: u32) -> Color {
@@ -89,12 +91,14 @@ fn state(p: &Plot) -> State {
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     // a click on a button leaves the keyboard with the terminal
     cx.keyboard_focus_only();
+    // whatever can be pressed says so
+    cx.press_cursor(Cursor::Pointer);
     let (w, h) = cx.window_size();
     let scale = cx.env().scale as f32;
     let mut root = row().size(w, h).fill(c(BG));
     if s.prefs.terminal_only {
         let side = if w < 700.0 { 64.0 } else { 284.0 };
-        root = root.child(path(s, side, h)).child(panel(s, w - side, h, true));
+        root = root.child(path(s, side, h, cx.titlebar_inset())).child(panel(s, w - side, h, true));
     } else {
         let side = (w * 0.3).clamp(380.0, 640.0);
         s.garden_room.set((w - side, h, scale));
@@ -111,7 +115,8 @@ fn garden(s: &App, w: f32, h: f32) -> El {
     // world pixels to points in the view
     let at = |x: f64, y: f64| ((x - cam.x) as f32 * z, (y - cam.y) as f32 * z);
     let mut g = el().key("garden").size(w, h).fill(c(0xa6c172)).clip_x().clip_y()
-        .on_pointer_move_local(|s: &mut App, e: PointerEvent, tx: &mut Tx| { s.pointer = (e.x, e.y); tx.live_only() })
+        .cursor(if s.over { Cursor::Pointer } else { Cursor::Default })
+        .on_pointer_move_local(|s: &mut App, e: PointerEvent, tx: &mut Tx| s.hover((e.x, e.y), tx))
         .on_press(|s: &mut App, tx: &mut Tx| s.pick(tx));
     if let Some(f) = &s.scene.frame {
         let (x, y) = at(f.origin.0 as f64, f.origin.1 as f64);
@@ -245,7 +250,7 @@ fn panel(s: &App, w: f32, h: f32, full: bool) -> El {
             .child(button(sound, o.sound != Mode::Mute, sound_tip, |s| s.change(|p| p.sound = p.sound.next())))
             .child(button("[ quality ]", o.quality, "Smooth: the garden at your display's full refresh rate", |s| s.change(|p| p.quality = !p.quality)))
             .child(button("[ free time ]", o.free_time, "When a session finishes a piece of work, it gets a free moment to do as it likes", |s| s.change(|p| p.free_time = !p.free_time)))
-            .child(button("[ typing ]", o.typing, "Letters pop and a little garden grows under the line as you type", |s| s.change(|p| p.typing = !p.typing)))
+            .child(button("[ typing ]", o.typing, "Letters strike like a typewriter's and burn as you type: the faster, the hotter", |s| s.change(|p| p.typing = !p.typing)))
             .child(button("[ tray ]", o.tray, "Your mochis peek up from the bottom of the screen while you're in another app", |s| s.change(|p| p.tray = !p.tray)))
             .child(dialogs::plus(s, "[ + new ]", "new-panel"))
             .child(button("[ terminal only ]", true, "Fill the window with the terminal (Cmd+Shift+Enter)", |s| s.change(|p| p.terminal_only = true)));
@@ -373,13 +378,18 @@ pub fn light(st: State) -> El {
     }
 }
 
-fn path(s: &App, w: f32, h: f32) -> El {
+/// `lights` is how far in from the left the window's own buttons reach.
+fn path(s: &App, w: f32, h: f32, lights: f32) -> El {
     let narrow = w < 100.0;
-    let mut head = row().w(w).h(44.0).px(10.0).gap(6.0).items_center().child(art("logo", || (*mochi("terracotta", Pose::Idle)).clone(), 2.0));
+    let line = |h: f32| row().w(w).h(h).px(10.0).gap(6.0).items_center();
+    let mut head = line(44.0).child(art("logo", || (*mochi("terracotta", Pose::Idle)).clone(), 2.0));
     if !narrow {
-        head = head.child(say("mochi garden", 13.0, 0xefe6da)).child(el().px(6.0).radius(8.0).fill(c(0x25201c)).child(say(s.s.tabs.len().to_string(), 11.0, 0x8a7f72))).child(el().grow(1.0))
+        let switches = row().gap(6.0)
             .child(dialogs::plus(s, "[+]", "new-path"))
             .child(button("[garden]", true, "Back to the garden (Cmd+Shift+Enter)", |s| s.change(|p| p.terminal_only = false)));
+        head = head.child(say("mochi garden", 13.0, 0xefe6da)).child(el().px(6.0).radius(8.0).fill(c(0x25201c)).child(say(s.s.tabs.len().to_string(), 11.0, 0x8a7f72))).child(el().grow(1.0));
+        // the window's buttons sit in this corner: they get a line of their own, shared with ours
+        head = if lights > 0.0 { col().child(line(LIGHTS).pl(lights + 10.0).child(el().grow(1.0)).child(switches)).child(head.h(34.0)) } else { head.child(switches) };
     }
     // the open tabs by project, in the order each project first appears
     let mut groups: Vec<(String, Vec<(&Tab, &Plot)>)> = Vec::new();

@@ -124,10 +124,10 @@ impl Sessions {
         };
         let p = &mut self.world.plots[i];
         (p.live, p.bubble) = (true, None);
-        let (plot, flavour) = (p.id.clone(), p.flavour.clone());
+        let plot = p.id.clone();
         let id = new_id(&mut self.world.rng);
         let seed = (self.world.rng.next() * 1e9) as u64;
-        self.tabs.push(Tab { id: id.clone(), plot, term: Terminal::blank(size), fx: TypeFx::new(&flavour, self.cell, seed), started: ms, last_hook: 0.0, adopting: false, news: News::default() });
+        self.tabs.push(Tab { id: id.clone(), plot, term: Terminal::blank(size), fx: TypeFx::new(self.cell, seed), started: ms, last_hook: 0.0, adopting: false, news: News::default() });
         self.select(&id);
         id
     }
@@ -238,7 +238,6 @@ impl Sessions {
         let tab = &mut self.tabs[t];
         debug_assert!(unplanted || p.id != old_id);
         tab.plot = p.id.clone();
-        tab.fx.flavour = p.flavour.clone();
         tab.adopting = true;
         tab.news = News::default();
     }

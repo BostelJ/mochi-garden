@@ -75,8 +75,9 @@ pub struct App {
     pub canvas: Raster,
     pub stepped: Option<f64>,
     pub now: f64,
-    /// where the pointer is over the garden
+    /// where the pointer is over the garden, and whether there's something to press there
     pub pointer: (f32, f32),
+    pub over: bool,
     pub dialogs: Dialogs,
     pub desktop: Desktop,
     pub backend: Option<Arc<Backend>>,
@@ -112,7 +113,7 @@ impl App {
             s: Sessions::new(world, backend.clone(), (CELL.0 as f64, CELL.1 as f64)),
             scene: Scene::default(), garden: Pixels::new(), prefs, days: BTreeMap::new(), branches: HashMap::new(),
             term_room: Cell::new(size), pane: Pane::default(), garden_room: Cell::new((0.0, 0.0, 2.0)),
-            layer: Pixels::new(), canvas: Raster::new(1, 1), stepped: None, now: 0.0, pointer: (0.0, 0.0), dialogs: Dialogs::default(), desktop: Desktop::default(),
+            layer: Pixels::new(), canvas: Raster::new(1, 1), stepped: None, now: 0.0, pointer: (0.0, 0.0), over: false, dialogs: Dialogs::default(), desktop: Desktop::default(),
             backend, news: channel(), launched: channel(), titled: channel(), found: channel(),
             asking: HashSet::new(), branch_at: HashMap::new(), waker: None,
             last_step: None, next_step: 0.0, save_at: 0.0, cam: (0.0, 0.0, 0.0), beat: (false, false),
@@ -274,8 +275,9 @@ impl App {
         if !t.fx.busy() && last.is_none() {
             return false;
         }
-        let popping = !t.fx.ghosts.is_empty();
-        t.fx.step(last.map_or(0.0, |l| (now - l).clamp(0.0, 0.05)), now);
+        let burning = !t.fx.letters.is_empty();
+        let term = &t.term;
+        t.fx.step(last.map_or(0.0, |l| (now - l).clamp(0.0, 0.05)), now, |l| term.cell(l.col, l.row).is_some_and(|(ch, _)| ch == l.ch));
         let busy = t.fx.busy();
         let points = |n: usize, cell: f32| (n as f64 * cell as f64 / PX).ceil() as i32;
         let size = (points(t.term.size.cols, CELL.0), points(t.term.size.rows, CELL.1));
@@ -283,14 +285,14 @@ impl App {
             self.canvas = Raster::new(size.0, size.1);
         }
         self.canvas.clear();
-        t.fx.draw(&mut self.canvas, now);
+        t.fx.draw(&mut self.canvas);
         self.desktop.play(&self.prefs, now, &[], &[], &std::mem::take(&mut t.fx.sounds));
         self.layer.set(size.0 as u32, size.1 as u32, self.canvas.px.clone());
         self.stepped = busy.then_some(now);
         if busy {
             tx.wake_at(now + 1.0 / 60.0);
         }
-        popping || last.is_none() || !busy
+        burning || last.is_none() || !busy
     }
 
     /// Move the garden on: 30 times a second while anything moves, 15 when it's only breathing,
@@ -399,6 +401,15 @@ impl App {
 
     /// Someone clicked in the garden: its mochi's session comes to the front, with a card for
     /// acting right there; one that's packed up is resumed.
+    /// The pointer moved over the garden: it's a hand over a plot or a mochi.
+    pub fn hover(&mut self, at: (f32, f32), tx: &mut Tx) {
+        self.pointer = at;
+        let over = self.s.world.at(at.0 as f64, at.1 as f64).is_some();
+        if std::mem::replace(&mut self.over, over) == over {
+            tx.live_only();
+        }
+    }
+
     pub fn pick(&mut self, tx: &mut Tx) {
         let (x, y) = self.pointer;
         let Some(p) = self.s.world.at(x as f64, y as f64).map(|i| &self.s.world.plots[i]) else { return };

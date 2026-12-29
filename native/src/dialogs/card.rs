@@ -4,7 +4,7 @@
 
 use mochi_core::plot::{Activity, Bubble, Plot};
 use rune::tok::TextStyle;
-use rune::{Align, El, Key, KeyEvent, PointerEvent, Side, TextEdit, Tx, col, el, row, text_input};
+use rune::{Align, Cursor, El, Key, KeyEvent, PointerEvent, Side, TextEdit, Tx, col, el, row, text_input};
 
 use super::{answer, outside, para};
 use crate::app::App;
@@ -173,7 +173,7 @@ pub fn view(s: &App) -> Option<El> {
     let (x, y) = card.at;
     Some(e.child(answers)
         // the garden under it doesn't hear a press on the card
-        .on_press(|_: &mut App| {})
+        .on_press(|_: &mut App| {}).cursor(Cursor::Default)
         .on_any_press(|s: &mut App, _, e: PointerEvent, tx: &mut Tx| if outside(&e) {
             s.dialogs.card = None;
             tx.blur();

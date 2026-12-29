@@ -1,11 +1,12 @@
 //! The garden's sounds: which play when, the notes they're made of, and the thread that plays them.
-//! No audio files: every sound is a few short tones.
+//! No audio files: every sound is a few short tones and knocks.
 
 use std::f64::consts::PI;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use mochi_core::raster::hash;
 use mochi_core::rng::Rng;
 use mochi_core::{life, typefx};
 use rune::{AudioOutput, AudioOutputError, AudioOutputSpec, AudioOutputState, SampleFormat};
@@ -50,6 +51,8 @@ enum Shape {
     Sine,
     Triangle,
     Square,
+    /// no pitch: a knock, duller the lower its `freq`
+    Noise,
 }
 
 /// One tone: it starts `at` seconds from now, swells for a moment and fades out over `dur`, and
@@ -64,8 +67,9 @@ pub struct Note {
     slide: f64,
 }
 
-/// How long a note takes to swell (s), so it doesn't click.
+/// How long a note takes to swell (s), so it doesn't click; a knock is all click.
 const SWELL: f64 = 0.005;
+const KNOCK: f64 = 0.0006;
 /// As good as silent.
 const SILENT: f64 = 0.0001;
 /// Overtones above this can't be heard, and would come back as false notes.
@@ -89,7 +93,14 @@ impl Note {
         if !(0.0..self.dur).contains(&t) {
             return 0.0;
         }
-        let loud = if t < SWELL { self.gain * t / SWELL } else { self.gain * (SILENT / self.gain).powf((t - SWELL) / (self.dur - SWELL)) };
+        let swell = if self.shape == Shape::Noise { KNOCK } else { SWELL };
+        let loud = if t < swell { self.gain * t / swell } else { self.gain * (SILENT / self.gain).powf((t - swell) / (self.dur - swell)) };
+        if self.shape == Shape::Noise {
+            // a new value `freq` times a second, and a straight line between them
+            let (at, k) = ((t * self.freq).floor() as i64, (t * self.freq).fract());
+            let value = |i: i64| hash(i, self.freq as i64, 5) * 2.0 - 1.0;
+            return loud * (value(at) * (1.0 - k) + value(at + 1) * k);
+        }
         // the pitch slides for the first 60% of the note, then stays
         let (sliding, rate) = (t.min(self.dur * 0.6), self.slide.ln() / (self.dur * 0.6));
         let cycles = if rate == 0.0 { self.freq * t } else { self.freq * (((rate * sliding).exp() - 1.0) / rate + self.slide * (t - sliding)) };
@@ -102,6 +113,8 @@ impl Shape {
     fn wave(self, phase: f64, freq: f64) -> f64 {
         let odd = || (0..).map(|i| 2 * i + 1).take_while(|k| *k as f64 * freq < HIGHEST);
         match self {
+            // made in `sample`: it has no pitch
+            Shape::Noise => 0.0,
             Shape::Sine => phase.sin(),
             Shape::Triangle => 8.0 / (PI * PI) * odd().map(|k| if k % 4 == 1 { 1.0 } else { -1.0 } * (phase * k as f64).sin() / (k * k) as f64).sum::<f64>(),
             // a browser makes the square's ripples reach 1, not its flat top: hence not 4 / PI
@@ -192,11 +205,16 @@ impl Sounds {
             return vec![];
         }
         match s {
-            Key if ready(&mut self.clicked, now, CLICK_GAP) => vec![note(1500.0 + self.rng.next() * 500.0, 0.012, 0.025, Shape::Square).slide(0.5)],
-            Space if ready(&mut self.clicked, now, CLICK_GAP) => vec![note(900.0, 0.012, 0.04, Shape::Square).slide(0.5)],
+            // a typewriter: the snap of the type on paper, and the body of the machine under it
+            Key if ready(&mut self.clicked, now, CLICK_GAP) => {
+                let by = 0.88 + self.rng.next() * 0.24;
+                vec![note(9000.0 * by, 0.045, 0.016, Shape::Noise), note(2300.0 * by, 0.03, 0.03, Shape::Noise), note(230.0 * by, 0.035, 0.045, Shape::Triangle).slide(0.6)]
+            }
+            Space if ready(&mut self.clicked, now, CLICK_GAP) => vec![note(1500.0, 0.03, 0.03, Shape::Noise), note(140.0, 0.045, 0.06, Shape::Triangle).slide(0.6)],
             Key | Space => vec![],
             Bell => vec![note(2637.0, 0.016, 0.4, Shape::Sine)],
-            Send => run(&[1046.5, 1568.0], 0.06, 0.03, 0.3, Shape::Triangle),
+            // the carriage runs back over its teeth and stops
+            Send => (0..7).map(|i| note(5200.0 - i as f64 * 260.0, 0.02, 0.012, Shape::Noise).at(i as f64 * 0.017)).chain([note(1800.0, 0.045, 0.04, Shape::Noise).at(0.125), note(120.0, 0.05, 0.08, Shape::Triangle).slide(0.6).at(0.125)]).collect(),
         }
     }
 }
