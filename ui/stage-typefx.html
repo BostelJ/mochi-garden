@@ -12,8 +12,7 @@
 <script type="module">
 // Stages the typing effects (ui/typefx.js) over a real terminal with a stand-in for Claude Code's
 // prompt box, which echoes what's typed.
-//   ?flavour=matcha   the session's mochi
-//   &auto=<text>      types it by itself, over and over (&cps=9 characters a second, &enter=1 sends it)
+//   ?auto=<text>      types it by itself, over and over (&cps=9 characters a second, &enter=1 sends it)
 import { attachTypeFx } from './typefx.js';
 const q = new URLSearchParams(location.search);
 const el = document.createElement('div');
@@ -24,8 +23,7 @@ const fit = new FitAddon.FitAddon();
 term.loadAddon(fit);
 term.open(el);
 fit.fit();
-const plot = { flavour: q.get('flavour') || 'terracotta' };
-window.fx = attachTypeFx(term, el, () => plot);
+window.fx = attachTypeFx(term, el);
 window.term = term;
 
 let text = '';

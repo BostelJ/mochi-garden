@@ -117,7 +117,7 @@ export async function newSession(resumePlot, cwd) {
   const { term, fit } = makeTerminal(el);
   /** @type {Tab} */
   const t = { tab, plot, term, fit, el, li: null, started: Date.now() };
-  t.fx = attachTypeFx(term, el, () => t.plot);
+  t.fx = attachTypeFx(term, el);
   tabs.set(tab, t);
   select(tab);
   fit.fit();

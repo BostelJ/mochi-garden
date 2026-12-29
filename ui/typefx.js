@@ -1,21 +1,31 @@
-// Typing effects: the terminal comes alive under your own typing. Each letter you type pops in
-// the session's flavour, grass and flowers sprout along the line beneath it, and a tiny mochi
-// hops along on the caret. Typing in a steady flow brings more of everything; Enter blows the
-// flowers off the line; a pause and it all sinks back into the ground.
+// Typing effects: the terminal as a typewriter on fire. Each letter you type strikes the page
+// white-hot, throws sparks, and cools through orange into the one the terminal drew. The quicker
+// your rhythm the harder it strikes, the wider it glows and the longer it burns; Enter sends the
+// line up in embers.
 //
-// Nothing is guessed: a letter only pops once the terminal has really shown it left of the caret,
-// so menus, permission prompts and pastes stay still. Drawn on a small canvas over the terminal
-// (one canvas px = PX screen px) that only runs while something is moving.
+// Nothing is guessed: a letter only strikes once the terminal has really shown it left of the
+// caret, so menus, permission prompts and pastes stay still. Letters that arrive together strike
+// one after another, as keys do. The letters and their glow are elements the browser animates by
+// itself; the sparks are on a small canvas (one canvas px = PX screen px) that only runs while
+// something is moving.
 
-import { Sound, tone } from './rewards.js';
-import { FLAVOURS, FLAVOUR_ORDER, miniSprite, shadeHex } from './sprites.js';
+import { Sound, knock, tone } from './rewards.js';
 import { TypeFx } from './state.js';
 
 export const PX = 2; // css px per effect pixel
 export const PENDING_MS = 500; // a key not shown by then was never going to be
-export const IDLE = 1.6; // s without a key before the line sinks back
-const MAX_BITS = 220;
-const GRAVITY = 190; // effect px / s^2
+const STRIKE = 0.11; // s for a letter to come down on the page
+const APART = 0.028; // s between letters that arrive together, the last no later than LATEST
+const LATEST = 0.12;
+const COOL = 0.75; // s a letter stays hot, and how much longer at full speed
+const COOL_MORE = 0.55;
+const MAX_BITS = 420;
+const MAX_LETTERS = 80;
+const MAX_LINE = 160;
+const GRAVITY = 210; // effect px / s^2
+// Seconds between keys: at SLOW there is no rhythm yet, at QUICK you're flying.
+const SLOW = 0.32;
+const QUICK = 0.1;
 
 // How many of the typed characters in `pending` the terminal has shown: the longest start of it
 // that the text left of the caret ends with.
@@ -34,49 +44,63 @@ export function kindOfInput(data) {
   return data.length <= 4 && !/[\x00-\x1f\x7f]/.test(data) ? 'type' : null;
 }
 
-// Flow: how much of a rhythm you're in, 0..1. Each letter adds to it, every second takes some off.
-export const FLOW_KEY = 0.045;
-export const FLOW_FADE = 0.3;
-/** @param {number} flow @param {number} dt */
-export const flowAfter = (flow, dt) => Math.max(0, flow - FLOW_FADE * dt);
+// Flow: how fast you're going, 0..1. Each key moves it towards what its gap to the last one says.
+/** @param {number} flow @param {number} gap seconds since the last key */
+export function flowAfterKey(flow, gap) {
+  const quick = Math.max(0, Math.min(1, (SLOW - gap) / (SLOW - QUICK)));
+  return flow + (quick - flow) * 0.22;
+}
 
-/** May the little mochi stand on this text (what the row above the caret says there)? */
-/** @param {string} above */
-export const clearAbove = (above) => /^[\s\u2500-\u257f]*$/.test(above);
+/** When the next letter strikes: at once, or a moment after the last one. */
+/** @param {number} last when the last one strikes @param {number} now */
+export const strikeAt = (last, now) => Math.min(Math.max(last + APART, now), now + LATEST);
+
+// Fire by its heat: 1 is white-hot, 0 is out.
+const RAMP = [
+  [0, 96, 24, 12],
+  [0.2, 196, 52, 16],
+  [0.45, 255, 112, 20],
+  [0.7, 255, 168, 48],
+  [0.88, 255, 220, 130],
+  [1, 255, 250, 226],
+];
+/** @param {number} heat */
+export function fire(heat) {
+  const h = Math.max(0, Math.min(1, heat));
+  const i = Math.min(RAMP.length - 2, RAMP.filter((r) => r[0] <= h).length - 1);
+  const [a, b] = [RAMP[i], RAMP[i + 1]], k = (h - a[0]) / (b[0] - a[0]);
+  return `rgb(${[1, 2, 3].map((c) => Math.round(a[c] + (b[c] - a[c]) * k)).join(',')})`;
+}
 
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 /**
  * Watch a terminal and draw over it.
  * @param {any} term the xterm.js terminal
  * @param {HTMLElement} el the element it was opened in
- * @param {() => Plot} plotOf the session it shows right now, for its flavour
  */
-export function attachTypeFx(term, el, plotOf) {
+export function attachTypeFx(term, el) {
   const layer = document.createElement('div');
   layer.className = 'typefx';
-  const canvas = document.createElement('canvas');
-  layer.appendChild(canvas);
+  const glows = layer.appendChild(document.createElement('div'));
+  const canvas = layer.appendChild(document.createElement('canvas'));
+  const letters = layer.appendChild(document.createElement('div'));
   el.appendChild(layer);
   const g = canvas.getContext('2d');
 
-  let pending = '', pendingAt = 0, typed = 0, flow = 0, lastKey = -1e9;
+  let pending = '', pendingAt = 0, typed = 0, flow = 0, lastKey = -1e9, lastStrike = -1e9;
   /** @type {{ x: number, y: number } | null} the caret when we last looked */
   let seen = null;
   /** @type {{ w: number, h: number, x: number, y: number } | null} a cell's size and the first one's corner, css px */
   let cell = null;
   /** @type {any[]} */
   let bits = [];
-  /** @type {Map<number, any>} column -> what grows under it */
-  const sprouts = new Map();
-  /** @type {any} */
-  let rider = null;
+  /** @type {{ ch: string, col: number, row: number, cells: number, at: number, cool: number, flow: number, struck: boolean, els: HTMLElement[] }[]} */
+  let hot = [];
+  /** @type {[number, number][]} where the letters of this line are */
+  let line = [];
   let raf = 0, last = 0, lastClick = 0;
-  /** @type {HTMLElement[]} */
-  const ghosts = [];
 
-  const flavour = () => FLAVOURS[plotOf().flavour] || FLAVOURS.terracotta;
   const now = () => performance.now() / 1000;
 
   // Reading sizes makes the browser lay the page out, so it's done once per resize, not per key.
@@ -95,9 +119,11 @@ export function attachTypeFx(term, el, plotOf) {
   function reset() {
     cell = null;
     bits = [];
-    sprouts.clear();
-    rider = null;
+    line = [];
+    pending = '';
+    typed = 0;
     seen = null;
+    cool(() => false);
     wake();
   }
 
@@ -109,7 +135,17 @@ export function attachTypeFx(term, el, plotOf) {
     const b = term.buffer.active;
     return b.viewportY === b.baseY ? { x: b.cursorX, y: b.cursorY } : null; // scrolled back: not in view
   }
-  const rowText = (row, from, to) => term.buffer.active.getLine(term.buffer.active.baseY + row)?.translateToString(false, from, to) ?? '';
+  const lineAt = (row) => term.buffer.active.getLine(term.buffer.active.viewportY + row);
+
+  // Keep only the letters `stays` says yes to.
+  /** @param {(l: { ch: string, col: number, row: number }) => boolean} stays */
+  function cool(stays) {
+    hot = hot.filter((l) => {
+      if (stays(l)) return true;
+      l.els.forEach((e) => e.remove());
+      return false;
+    });
+  }
 
   /** @param {string} data */
   function input(data) {
@@ -132,15 +168,20 @@ export function attachTypeFx(term, el, plotOf) {
     if (performance.now() - pendingAt > PENDING_MS) pending = '';
     pending += data;
     pendingAt = performance.now();
+    // how close together the keys come is the rhythm, however the screen keeps up
+    flow = flowAfterKey(flow, now() - lastKey);
+    lastKey = now();
   }
 
   // The terminal has new text on it: has anything we're waiting for shown up?
   function shown() {
+    // the program may have moved or replaced a letter since
+    if (hot.length) cool((l) => lineAt(l.row)?.getCell(l.col)?.getChars() === l.ch);
     if (!pending) return;
     if (performance.now() - pendingAt > PENDING_MS) return void (pending = '');
     const c = caret();
     if (!c || (seen && seen.x === c.x && seen.y === c.y)) return;
-    const n = landed(pending, rowText(c.y, 0, c.x));
+    const n = landed(pending, lineAt(c.y)?.translateToString(false, 0, c.x) ?? '');
     if (!n) return;
     cell = cell || measure();
     if (!cell) return;
@@ -149,106 +190,153 @@ export function attachTypeFx(term, el, plotOf) {
     seen = c;
     const chars = [...pending.slice(0, n)];
     pending = pending.slice(n);
+    // where each stands, from the caret back
+    const places = [];
     let col = c.x;
     for (const ch of chars.reverse()) {
-      const wide = term.buffer.active.getLine(term.buffer.active.baseY + c.y)?.getCell(col - 1)?.getWidth() === 0;
-      col -= wide ? 2 : 1;
+      const cells = lineAt(c.y)?.getCell(col - 1)?.getWidth() === 0 ? 2 : 1;
+      col -= cells;
       if (col < 0) break;
-      land(ch, col, c.y);
+      places.unshift({ ch, col, cells });
     }
-    ride(c);
-    lastKey = now();
+    for (const p of places) land(p.ch, p.col, c.y, p.cells);
     wake();
   }
 
-  function land(ch, col, row) {
+  function land(ch, col, row, cells) {
     typed++;
-    flow = Math.min(1, flow + FLOW_KEY);
-    if (ch !== ' ') ghost(ch, col, row);
-    const f = flavour(), x = cx(col) + cell.w / PX / 2, base = cy(row + 1);
-    // seeds hop out of the letter: one or two, a small fountain in full flow
-    const n = ch === ' ' ? 0 : 1 + Math.floor(flow * 3 + Math.random());
-    for (let i = 0; i < n; i++) {
-      const colour = flow > 0.85 && Math.random() < 0.5 ? FLAVOURS[pick(FLAVOUR_ORDER)].b : Math.random() < 0.45 ? '#ffd45c' : f.b;
-      bit({ x, y: base - 5, vx: (Math.random() - 0.5) * 46, vy: -34 - Math.random() * 30 - flow * 16, life: 0.55 + Math.random() * 0.3, colour, size: Math.random() < 0.3 ? 2 : 1 });
+    if (ch === ' ') return click(true);
+    const at = (lastStrike = strikeAt(lastStrike, now()));
+    cool((l) => l.col !== col || l.row !== row);
+    if (hot.length >= MAX_LETTERS) cool((l) => l !== hot[0]);
+    const l = { ch, col, row, cells, at, flow, cool: COOL + COOL_MORE * flow, struck: false, els: [] };
+    l.els = drawn(l, at - now());
+    hot.push(l);
+    if (line.length < MAX_LINE) line.push([col, row]);
+  }
+
+  // A letter's elements, animated from `wait` seconds on: a flash of light and its slow glow, a
+  // bare page under it while it comes down, and the letter, large and white, slamming into place.
+  function drawn(l, wait) {
+    const left = cell.x + l.col * cell.w, top = cell.y + l.row * cell.h, w = l.cells * cell.w;
+    const put = (to, cls, css) => {
+      const e = to.appendChild(document.createElement('i'));
+      e.className = cls;
+      e.style.cssText = css;
+      return e;
+    };
+    const box = `left:${left}px;top:${top}px;width:${w}px;height:${cell.h}px;line-height:${cell.h}px`;
+    const delay = Math.max(0, wait) * 1000, cooling = l.cool * 1000, f = l.flow;
+    const big = 54 + f * 48, bright = 0.76 + f * 0.24;
+    const glow = put(glows, 'glow', `left:${left + w / 2 - big / 2}px;top:${top + cell.h / 2 - big * 0.4}px;width:${big}px;height:${big * 0.8}px`);
+    const ember = 0.16 + f * 0.14, rest = (34 + f * 22) / big;
+    glow.animate(
+      [
+        { opacity: bright, transform: 'scale(1)', offset: 0 },
+        { opacity: ember + bright * 0.33, transform: `scale(${rest + (1 - rest) * 0.33})`, offset: 100 / cooling },
+        { opacity: ember * 0.7, transform: `scale(${rest})`, offset: 300 / cooling },
+        { opacity: ember * 0.2, transform: `scale(${rest})`, offset: 0.6 },
+        { opacity: 0, transform: `scale(${rest})`, offset: 1 },
+      ],
+      { duration: cooling, delay, fill: 'both' },
+    );
+    if (delay) glow.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: delay });
+    const els = [glow];
+    if (lineAt(l.row)?.getCell(l.col)?.isBgDefault()) {
+      const bare = put(letters, 'bare', box);
+      bare.animate([{ opacity: 1 }, { opacity: 1 }], { duration: delay + STRIKE * 1000 });
+      els.push(bare);
     }
-    // and something grows where it landed
-    const flower = ch !== ' ' && Math.random() < 0.1 + flow * 0.3;
-    sprouts.set(col, {
-      x: cx(col), w: Math.max(3, Math.round(cell.w / PX)), base: Math.round(base), born: now(), seed: Math.random(),
-      flower: flower ? (flow > 0.6 ? FLAVOURS[pick(FLAVOUR_ORDER)].b : pick([f.b, '#fff6d8', '#f29ac2'])) : null,
-    });
-    click(ch === ' ');
+    const e = put(letters, 'hot', box);
+    e.textContent = l.ch;
+    const from = 1.55 + f * 0.6;
+    // it falls faster and faster, squashes a little as it hits, and springs back
+    e.animate(
+      [
+        { transform: `translateY(${-(from - 1) * 7}px) scale(${from})`, easing: 'cubic-bezier(.5,0,.9,.6)', offset: 0 },
+        { transform: 'scale(0.88)', offset: 0.6 },
+        { transform: 'none', offset: 1 },
+      ],
+      { duration: STRIKE * 1000, delay, fill: 'backwards' },
+    );
+    e.animate(
+      [1, 0.88, 0.7, 0.45, 0.25].map((h) => ({ color: fire(h), opacity: 1, offset: 1 - h })).concat({ color: fire(0), opacity: 0, offset: 1 }),
+      { duration: cooling, delay, fill: 'forwards' },
+    );
+    if (delay) e.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: delay });
+    els.push(e);
+    return els;
   }
 
-  // The letter itself, big and bright for a moment, shrinking into the one the terminal drew.
-  // Paler than the mochi, which is right beside it.
-  function ghost(ch, col, row) {
-    const s = ghosts.length < 10 ? layer.appendChild(document.createElement('span')) : ghosts.shift();
-    ghosts.push(s);
-    s.textContent = ch;
-    s.style.cssText = `left:${cell.x + col * cell.w}px;top:${cell.y + row * cell.h}px;width:${cell.w}px;height:${cell.h}px;line-height:${cell.h}px;color:${shadeHex(flavour().b, 0.55)}`;
-    s.getAnimations?.().forEach((a) => a.cancel());
-    const big = 1.4 + flow * 0.35;
-    s.animate?.([{ transform: `translateY(-1px) scale(${big})`, opacity: 1 }, { transform: 'translateY(0) scale(1)', opacity: 0 }], { duration: 210, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' });
+  // The hammer hits the page: a fan of sparks, and an ember or two that hang in the air.
+  function burst(l) {
+    const x = cx(l.col + l.cells / 2), y = cy(l.row + 0.62);
+    for (let i = 7 + Math.floor(l.flow * 9 + Math.random()); i > 0; i--) {
+      const angle = -Math.PI * (0.08 + 0.84 * Math.random()), speed = 34 + Math.random() * (46 + l.flow * 60);
+      bit({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 0.22 + Math.random() * (0.24 + l.flow * 0.16), size: Math.random() < 0.3 ? 2 : 1, heat: 0.8 + Math.random() * 0.2 });
+    }
+    for (let i = Math.floor(l.flow * 2.4 + Math.random() * 1.3); i > 0; i--) ember(l.col, l.row, 0);
   }
 
+  // A glowing speck that rises off a letter and winks out.
+  function ember(col, row, wait) {
+    bit({ x: cx(col + Math.random()), y: cy(row + 0.3), vx: (Math.random() - 0.5) * 14, vy: -10 - Math.random() * 22, life: 0.5 + Math.random() * 0.7, wait, heat: 0.55 + Math.random() * 0.3, rises: true });
+  }
+
+  // A letter was deleted: it goes out in a wisp of smoke.
   function rubOut(c) {
     seen = null;
-    const gone = sprouts.get(c.x - 1);
-    sprouts.delete(c.x - 1);
-    for (let i = 0; i < (gone ? 4 : 2); i++) bit({ x: cx(c.x) - 1, y: cy(c.y + 1) - 2, vx: (Math.random() - 0.5) * 34, vy: -12 - Math.random() * 16, life: 0.3, colour: pick(['#8b6a4a', '#a07f5c', '#6f5238']), size: 1 });
-    flow = Math.max(0, flow - FLOW_KEY * 2);
-    ride({ x: c.x - 1, y: c.y });
-    lastKey = now();
+    const col = Math.max(0, c.x - 1);
+    cool((l) => l.row !== c.y || l.col < col);
+    line = line.filter(([x, y]) => x !== col || y !== c.y);
+    for (let i = 0; i < 3; i++) bit({ x: cx(col + Math.random()), y: cy(c.y + 0.6), vx: (Math.random() - 0.5) * 12, vy: -10 - Math.random() * 14, life: 0.35, rises: true });
+    flow *= 0.8;
     wake();
   }
 
-  // The line wrapped: like a carriage return, what grew on the old one is let go.
+  // The line wrapped: a typewriter's bell, and nothing is left burning on the old one.
   function newLine() {
-    scatter(0.4);
-    rider = null;
+    cool(() => false);
+    line = [];
     if (Sound.on) tone(2637, 0, { gain: 0.016, dur: 0.4 });
   }
 
-  // Enter: a gust runs along the line, every flower goes up in petals, and the mochi leaps after.
+  // Enter: the carriage flies back and the line goes up in embers behind it.
   function send() {
+    cool(() => false);
     if (!(cell = cell || measure())) return;
-    scatter(1);
-    if (rider) Object.assign(rider, { leapAt: now(), hopAt: -1 });
+    line.forEach(([col, row], i) => {
+      ember(col, row, i * 0.004);
+      if (Math.random() < 0.6) ember(col, row, i * 0.004);
+    });
+    line = [];
     flow *= 0.5;
-    lastKey = now();
-    if (Sound.on) [1046.5, 1568].forEach((f, i) => tone(f, i * 0.06, { gain: 0.03, dur: 0.3, type: 'triangle' }));
-    wake();
-  }
-  function scatter(force) {
-    const from = Math.min(...sprouts.keys());
-    for (const [col, s] of sprouts) {
-      const n = s.flower ? 4 : Math.random() < 0.5 ? 1 : 0;
-      for (let i = 0; i < n; i++) {
-        bit({ x: s.x + Math.random() * s.w, y: s.base - 4, vx: 18 + Math.random() * 46 * force, vy: -(20 + Math.random() * 62) * force, life: 0.7 + Math.random() * 0.6, wait: (col - from) * 0.006, colour: s.flower || '#8fbf5f', size: s.flower ? 2 : 1, float: true });
-      }
+    seen = null;
+    if (Sound.on) {
+      // it runs back over its teeth and stops
+      for (let i = 0; i < 7; i++) knock(5200 - i * 260, i * 0.017, { gain: 0.02, dur: 0.012 });
+      knock(1800, 0.125, { gain: 0.045, dur: 0.04 });
+      tone(120, 0.125, { gain: 0.05, dur: 0.08, type: 'triangle', drop: 0.6 });
     }
-    sprouts.clear();
-  }
-
-  // The tiny mochi on the caret: it hops to each new letter, where there's room to stand.
-  function ride(c) {
-    const x = Math.round(cx(c.x) + cell.w / PX / 2 - 3), y = Math.round(cy(c.y)) - 6;
-    const room = c.y > 0 && clearAbove(rowText(c.y - 1, Math.max(0, c.x - 2), c.x + 2));
-    if (!room || typed < 3) return void (rider = null);
-    if (!rider || rider.leapAt) rider = { x, y, tx: x, ty: y, hopAt: now(), upAt: now(), seed: Math.random() * 6 };
-    else Object.assign(rider, { tx: x, ty: y, hopAt: now() });
+    wake();
   }
 
   function bit(b) {
-    if (bits.length < MAX_BITS) bits.push({ age: 0, wait: 0, ph: Math.random() * 6, ...b });
+    if (bits.length < MAX_BITS) bits.push({ age: 0, wait: 0, heat: 0, size: 1, ph: Math.random() * 6, ...b });
   }
 
+  // A typewriter: the snap of the type on paper, and the body of the machine under it.
   function click(space) {
     if (!Sound.on || performance.now() - lastClick < 45) return;
     lastClick = performance.now();
-    tone(space ? 900 : 1500 + Math.random() * 500, 0, { gain: 0.012, dur: space ? 0.04 : 0.025, type: 'square', drop: 0.5 });
+    if (space) {
+      knock(1500, 0, { gain: 0.03, dur: 0.03 });
+      return tone(140, 0, { gain: 0.045, dur: 0.06, type: 'triangle', drop: 0.6 });
+    }
+    const by = 0.88 + Math.random() * 0.24;
+    knock(9000 * by, 0, { gain: 0.045, dur: 0.016 });
+    knock(2300 * by, 0, { gain: 0.03, dur: 0.03 });
+    tone(230 * by, 0, { gain: 0.035, dur: 0.045, type: 'triangle', drop: 0.6 });
   }
 
   function wake() {
@@ -258,92 +346,72 @@ export function attachTypeFx(term, el, plotOf) {
   }
   function frame(ms) {
     raf = 0;
-    const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)), t = now();
+    const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000));
     last = ms;
-    step(dt, t);
+    step(dt, now());
     g.clearRect(0, 0, canvas.width, canvas.height);
-    draw(t);
-    if (bits.length || sprouts.size || rider) raf = requestAnimationFrame(frame);
+    draw();
+    if (bits.length || hot.length) raf = requestAnimationFrame(frame);
   }
 
   function step(dt, t) {
-    flow = flowAfter(flow, dt);
+    if (t - lastKey > SLOW) flow *= Math.exp(-dt * 2.2);
     for (const b of bits) {
       if (b.wait > 0) {
         b.wait -= dt;
         continue;
       }
       b.age += dt;
-      b.vy += (b.float ? GRAVITY * 0.28 : GRAVITY) * dt;
-      if (b.float) b.vx += Math.sin(b.age * 9 + b.ph) * 60 * dt;
+      if (b.rises) {
+        b.vx += Math.sin(b.age * 8 + b.ph) * 46 * dt;
+        b.vy -= 9 * dt;
+      } else {
+        b.vy += GRAVITY * dt;
+        b.vx *= Math.exp(-dt * 1.8);
+      }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
     }
     bits = bits.filter((b) => b.age < b.life);
-    const idle = t - lastKey;
-    if (idle > IDLE + 0.5) sprouts.clear();
-    if (rider) {
-      const k = 1 - Math.exp(-dt * 26);
-      rider.x += (rider.tx - rider.x) * k;
-      rider.y += (rider.ty - rider.y) * k;
-      if (rider.leapAt ? t - rider.leapAt > 0.7 : idle > IDLE + 0.3) rider = null;
+    cool((/** @type {any} */ l) => t < l.at + l.cool);
+    if (!cell) return;
+    for (const l of hot) {
+      if (!l.struck && l.at <= t) {
+        l.struck = true;
+        burst(l);
+        click(false);
+      }
+      // at speed the line keeps burning behind you
+      if (l.struck && 1 - (t - l.at) / l.cool > 0.35 && Math.random() < Math.max(0, l.flow - 0.35) * 5 * dt) ember(l.col, l.row, 0);
     }
-    if (idle > IDLE + 0.5) typed = 0;
   }
 
-  function draw(t) {
-    const sink = Math.max(0, Math.min(1, (t - lastKey - IDLE) / 0.4)); // 0 standing .. 1 gone
-    for (const s of sprouts.values()) {
-      const up = Math.min(1, (t - s.born) / 0.16) * (1 - sink);
-      const sway = Math.sin(t * 5 + s.seed * 6) > 0.6 ? 1 : 0;
-      const x = Math.round(s.x);
-      for (let i = 0; i < s.w; i += 2) {
-        const h = Math.round((1 + ((s.seed * 97 + i * 5) % 2)) * up);
-        if (h <= 0) continue;
-        g.fillStyle = (i + Math.floor(s.seed * 4)) % 4 ? '#5f8f3e' : '#86b35a';
-        g.fillRect(x + i, s.base - h + 1, 1, h);
-      }
-      if (s.flower && up > 0.5) {
-        const fx = x + 1 + sway, fy = s.base - 1;
-        g.fillStyle = s.flower;
-        g.fillRect(fx - 1, fy, 3, 1);
-        g.fillRect(fx, fy - 1, 1, 3);
-        g.fillStyle = '#fff3c4';
-        g.fillRect(fx, fy, 1, 1);
-      }
-    }
+  // The sparks.
+  function draw() {
     for (const b of bits) {
       if (b.wait > 0) continue;
-      g.globalAlpha = Math.min(1, ((b.life - b.age) / b.life) * 2);
-      g.fillStyle = b.colour;
-      g.fillRect(Math.round(b.x), Math.round(b.y), b.size, b.float && Math.sin(b.age * 14 + b.ph) > 0 ? 1 : b.size);
+      const left = 1 - b.age / b.life, see = Math.min(1, left * 2.5);
+      if (!b.heat) {
+        g.globalAlpha = see * 0.4;
+        g.fillStyle = '#8a8078';
+        g.fillRect(Math.round(b.x), Math.round(b.y), b.size, b.size);
+        continue;
+      }
+      if (!b.rises && left > 0.4) {
+        // a fast spark leaves a streak
+        g.globalAlpha = see * 0.6;
+        g.fillStyle = fire(b.heat * left * 0.6);
+        g.fillRect(Math.round(b.x - b.vx * 0.016), Math.round(b.y - b.vy * 0.016), 1, 1);
+      }
+      g.globalAlpha = see;
+      // an ember flickers as it goes
+      g.fillStyle = fire(b.heat * (0.25 + 0.75 * left) * (b.rises ? 0.82 + 0.18 * Math.sin(b.age * 30 + b.ph) : 1));
+      g.fillRect(Math.round(b.x), Math.round(b.y), b.size, b.size);
     }
-    g.globalAlpha = 1;
-    if (rider) drawRider(t);
-  }
-
-  function drawRider(t) {
-    const spr = miniSprite(plotOf().flavour);
-    let y = rider.y, x = rider.x;
-    if (rider.leapAt) {
-      // off after the message: up, over and away
-      const k = (t - rider.leapAt) / 0.7;
-      x += k * 34;
-      y -= Math.sin(k * Math.PI * 0.8) * 20;
-      g.globalAlpha = Math.max(0, Math.min(1, (1 - k) * 2));
-    } else {
-      const hop = (t - rider.hopAt) / 0.14;
-      if (hop < 1) y -= Math.sin(hop * Math.PI) * 3;
-      const down = Math.max(0, Math.min(1, (t - lastKey - IDLE) / 0.3)), up = Math.min(1, (t - rider.upAt) / 0.12);
-      const show = Math.round(7 * up * (1 - down)); // peeks up from behind the line, and back down
-      if (show > 0) g.drawImage(spr, 0, 0, 7, show, Math.round(x), Math.round(y) + 7 - show, 7, show);
-      return;
-    }
-    g.drawImage(spr, Math.round(x), Math.round(y));
     g.globalAlpha = 1;
   }
 
-  const subs = [term.onData(input), term.onWriteParsed(shown), term.onResize(reset)];
+  const subs = [term.onData(input), term.onWriteParsed(shown), term.onResize(reset), term.onScroll(() => cool(() => false))];
   const sized = new ResizeObserver(() => (cell = null));
   sized.observe(el);
   return {
