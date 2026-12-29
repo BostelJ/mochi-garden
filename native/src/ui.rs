@@ -14,6 +14,7 @@ use rune::tok::{Family, TextStyle};
 use rune::{Color, Cx, El, ImageFilter, Pixels, PointerEvent, ScrollSpec, Tx, col, el, row, text};
 
 use crate::app::{App, wall_ms};
+use crate::desktop::sound::Mode;
 use crate::sessions::{Pending, Tab};
 use crate::term::{BG, FG};
 use crate::{dialogs, termview};
@@ -228,23 +229,29 @@ pub fn button(label: impl Into<String>, on: bool, tip: &str, f: impl Fn(&mut App
 }
 
 fn panel(s: &App, w: f32, h: f32, full: bool) -> El {
-    let mut p = col().size(w, h).border(if full { 0.0 } else { 1.0 }, c(LINE));
+    let mut p = col().size(w, h).fill(c(BG)).border(if full { 0.0 } else { 1.0 }, c(LINE));
     let mut left = h;
+    let (bar, tall) = s.desktop.update.bar(w).unzip();
+    left -= tall.unwrap_or(0.0);
     if full {
-        p = p.child(term_bar(s, w));
+        p = p.children(bar).child(term_bar(s, w));
         left -= 40.0;
     } else {
         let o = &s.prefs;
+        let (sound, sound_tip) = o.sound.words();
         let tools = row().flex_wrap().justify_end().gap(2.0).w_full()
+            .child(button(sound, o.sound != Mode::Mute, sound_tip, |s| s.change(|p| p.sound = p.sound.next())))
             .child(button("[ quality ]", o.quality, "Smooth: the garden at your display's full refresh rate", |s| s.change(|p| p.quality = !p.quality)))
             .child(button("[ free time ]", o.free_time, "When a session finishes a piece of work, it gets a free moment to do as it likes", |s| s.change(|p| p.free_time = !p.free_time)))
             .child(button("[ typing ]", o.typing, "Letters pop and a little garden grows under the line as you type", |s| s.change(|p| p.typing = !p.typing)))
+            .child(button("[ tray ]", o.tray, "Your mochis peek up from the bottom of the screen while you're in another app", |s| s.change(|p| p.tray = !p.tray)))
             .child(button("[ + new ]", true, "New Claude Code session (Cmd+T)", |s| s.open(None, None)))
             .child(button("[ terminal only ]", true, "Fill the window with the terminal (Cmd+Shift+Enter)", |s| s.change(|p| p.terminal_only = true)));
-        let head = col().w_full().h(TOP).px(14.0).py(8.0).gap(2.0).child(say(format!("SESSIONS ({})", s.s.tabs.len()), 13.0, FG)).child(tools);
+        let top = if w < 404.0 { TOP + 20.0 } else { TOP }; // a narrow panel needs a third row
+        let head = col().w_full().h(top).px(14.0).py(8.0).gap(2.0).child(say(format!("SESSIONS ({})", s.s.tabs.len()), 13.0, FG)).child(tools);
         let list = (s.s.tabs.len() as f32 * 35.0).min(h * 0.4);
-        p = p.child(head).child(rule(w)).child(usage(s, w, true)).child(rule(w)).child(col().size(w, list).scroll(ScrollSpec::default()).children(s.s.tabs.iter().map(|t| list_row(s, t, w)))).child(rule(w));
-        left -= TOP + 30.0 + list + 3.0;
+        p = p.child(head).child(rule(w)).child(usage(s, w, true)).child(rule(w)).children(bar).child(col().size(w, list).scroll(ScrollSpec::default()).children(s.s.tabs.iter().map(|t| list_row(s, t, w)))).child(rule(w));
+        left -= top + 30.0 + list + 3.0;
     }
     p.child(termview::view(s, w, left))
 }

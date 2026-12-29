@@ -54,5 +54,12 @@ fn main() {
         on_key: Some(|a: &mut App, ev: &KeyEvent, tx: &mut Tx| a.key(ev, tx)),
         ..AppSpec::new("Mochi Garden (Rust)", (1500.0, 900.0), init, |a: &App, cx: &mut Cx<App>| -> El { ui::view(a, cx) })
     };
-    rune::App::new(spec).on_focus(|a, on, _| a.focus(on)).on_quit(|a, _| a.save(false)).run();
+    let mut app = rune::App::new(spec).on_focus(|a, on, _| a.focus(on)).on_quit(|a, _| a.save(false));
+    if !rune::is_headless() && std::env::var_os("MOCHI_STAGE").is_none() {
+        if !desktop::first() {
+            return;
+        }
+        app = desktop::attach(app.keep_running().on_close_request(|a, tx| a.close_asked(tx)).on_reopen(|a, _, _| a.reopened()));
+    }
+    app.run();
 }

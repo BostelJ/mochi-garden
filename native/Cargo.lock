@@ -640,6 +640,7 @@ dependencies = [
  "mochi-core",
  "portable-pty",
  "rune",
+ "rune-objc",
  "serde",
  "serde_json",
 ]
