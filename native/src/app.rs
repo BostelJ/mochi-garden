@@ -18,7 +18,7 @@ use mochi_core::words::project_name;
 use rune::{Key, KeyEvent, Pixels, Tx, Waker};
 use serde::{Deserialize, Serialize};
 
-use crate::desktop::Desktop;
+use crate::desktop::{Desktop, sound};
 use crate::dialogs::{self, Dialogs};
 use crate::pane::Pane;
 use crate::sessions::Sessions;
@@ -39,6 +39,9 @@ pub struct Prefs {
     pub quality: bool,
     pub free_time: bool,
     pub typing: bool,
+    pub sound: sound::Mode,
+    /// the mochis peeking up while the garden is out of sight
+    pub tray: bool,
     /// projects folded shut on the garden path
     pub folded: Vec<String>,
     pub usage: Usage,
@@ -46,7 +49,7 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { terminal_only: false, quality: false, free_time: true, typing: true, folded: vec![], usage: Usage::default() }
+        Prefs { terminal_only: false, quality: false, free_time: true, typing: true, sound: sound::Mode::default(), tray: true, folded: vec![], usage: Usage::default() }
     }
 }
 
@@ -134,7 +137,7 @@ impl App {
         backend.set_free_time(prefs.free_time);
         let open = saved.open.clone();
         let (news, focused) = (std::mem::replace(&mut self.news, channel()), self.s.focused);
-        *self = App { news, waker: Some(waker), ..App::with(saved, prefs, Some(backend.clone())) };
+        *self = App { news, waker: Some(waker), desktop: std::mem::take(&mut self.desktop), ..App::with(saved, prefs, Some(backend.clone())) };
         self.s.focused = focused;
         self.days = backend.usage_days().unwrap_or_default();
         for id in open {
@@ -192,6 +195,7 @@ impl App {
             changed = true;
         }
         while let Ok(m) = self.news.1.try_recv() {
+            self.desktop.hear(&m);
             match m {
                 Message::Days(d) => self.days = d,
                 m => self.s.hear(m, now, ms),
@@ -214,6 +218,11 @@ impl App {
         changed |= self.typing(now, tx);
         changed |= self.tend_pane(now, tx);
         changed |= self.step(now, ms, tx);
+        self.desktop.follow(&self.s, &self.prefs, now);
+        if self.desktop.update.due(|| self.s.world.plots.iter().any(mochi_core::life::occupied), now) {
+            self.install();
+            changed = true;
+        }
         self.names();
         self.look_up_branches(now);
         if self.s.world.dirty && now >= self.save_at {
@@ -269,7 +278,7 @@ impl App {
         }
         self.canvas.clear();
         t.fx.draw(&mut self.canvas, now);
-        self.desktop.play(&[], &[], &std::mem::take(&mut t.fx.sounds));
+        self.desktop.play(&self.prefs, now, &[], &[], &std::mem::take(&mut t.fx.sounds));
         self.layer.set(size.0 as u32, size.1 as u32, self.canvas.px.clone());
         self.stepped = busy.then_some(now);
         if busy {
@@ -294,11 +303,12 @@ impl App {
         }
         w.looking_at = self.s.active.as_ref().and_then(|id| self.s.tabs.iter().find(|t| t.id == *id)).map(|t| t.plot.clone());
         w.update(dt, now, ms);
-        self.desktop.play(&std::mem::take(&mut w.sounds), &std::mem::take(&mut self.s.chimes), &[]);
+        self.desktop.play(&self.prefs, now, &std::mem::take(&mut w.sounds), &std::mem::take(&mut self.s.chimes), &[]);
         let busy = w.busy(now);
         self.next_step = now + if self.prefs.quality { 0.0 } else if busy { 1.0 / 30.0 } else { 1.0 / 15.0 };
         tx.wake_at(self.next_step.max(now + 0.001));
-        if self.prefs.terminal_only {
+        // hidden in the tray it draws for nobody (but the first picture is there when it opens)
+        if self.prefs.terminal_only || self.scene.frame.is_some() && !self.desktop.seen() {
             return false;
         }
         self.scene.draw(&self.s.world, now, ms);
@@ -387,6 +397,7 @@ impl App {
 
     /// The app's own keys, which the terminal never sees; then everything else goes to the program.
     pub fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
+        self.desktop.update.typed(tx.clock());
         if dialogs::key(self, ev, tx) {
             return true;
         }

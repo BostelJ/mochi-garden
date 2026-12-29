@@ -60,5 +60,12 @@ fn window(setup: Option<fn(&mut App, Waker)>) -> rune::App<App> {
 }
 
 fn main() {
-    window(Some(setup)).run();
+    let mut app = window(Some(setup));
+    if !rune::is_headless() && std::env::var_os("MOCHI_STAGE").is_none() {
+        if !desktop::first() {
+            return;
+        }
+        app = desktop::attach(app.keep_running().on_close_request(|a, tx| a.close_asked(tx)).on_reopen(|a, _, _| a.reopened()));
+    }
+    app.run();
 }

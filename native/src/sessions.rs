@@ -53,6 +53,9 @@ pub enum Pending {
 pub enum Chime {
     Ask,
     Done,
+    /// for the week's harvest card
+    #[allow(dead_code)]
+    Harvest,
 }
 
 pub struct Sessions {
