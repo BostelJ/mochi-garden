@@ -1,4 +1,5 @@
-# Every push and pull request: type-check the page, run its tests, and run the Rust tests.
+# Every push and pull request: type-check the page, run its tests, and run the Rust tests of both
+# versions.
 name: Check
 
 on:
@@ -28,3 +29,14 @@ jobs:
         with:
           workspaces: './src-tauri -> target'
       - run: cargo test --lib --manifest-path src-tauri/Cargo.toml
+
+  native:
+    # the version without a browser (native/); Rune is pinned to one exact revision
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './native -> target'
+      - run: cargo test --workspace --manifest-path native/Cargo.toml

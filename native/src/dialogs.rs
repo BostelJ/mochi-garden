@@ -29,8 +29,6 @@ pub struct Dialogs {
     pub helper: Option<helper::Helper>,
     pub news: Option<news::News>,
     pub modal: Option<modal::Modal>,
-    /// the window is tucked away, so there's nobody to ask
-    pub away: bool,
     folders: menu::Folders,
     log: helper::Log,
     /// replies typed from a card, each waiting for its Enter: when, and in which tab
@@ -55,7 +53,7 @@ pub fn begin(s: &mut App) {
 /// The window is asked to close, or the app to quit: true when it may at once. With sessions open
 /// you're asked first.
 pub fn may_leave(s: &mut App, tx: &mut Tx) -> bool {
-    if s.dialogs.away || modal::open_sessions(s).0 == 0 {
+    if modal::open_sessions(s).0 == 0 {
         return true;
     }
     s.dialogs.menu = None;

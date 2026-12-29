@@ -47,10 +47,11 @@ pub fn leaving_line(open: usize, working: usize) -> String {
 fn choose(s: &mut App, choice: Choice, tx: &mut Tx) {
     s.dialogs.modal = None;
     match choice {
-        Choice::Quit => s.quit(tx),
+        Choice::Quit => tx.quit(),
         Choice::Tray => {
             tx.cancel_quit();
-            s.hide(tx);
+            // the app keeps running without its window
+            tx.close_window();
         }
         Choice::Cancel => tx.cancel_quit(),
         Choice::Lovely => {}

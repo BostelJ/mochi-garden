@@ -33,8 +33,13 @@ fn garden() -> App {
     s
 }
 
+/// As a real run begins, with no backend behind it.
+fn ready(s: &mut App, waker: rune::Waker) {
+    s.waker = Some(waker);
+    begin(s);
+}
 fn run(s: App) -> Runtime<App> {
-    let mut rt = crate::window().with_state(s).headless_runtime((1500.0, 900.0), Env::new(true, 1.0));
+    let mut rt = crate::window(Some(ready)).with_state(s).headless_runtime((1500.0, 900.0), Env::new(true, 1.0));
     wait(&mut rt, 30);
     // the mochis walk to their plots, and the view follows
     let place = |rt: &Runtime<App>| (0..rt.state.s.tabs.len()).map(|t| mochi_at(rt, t)).collect::<Vec<_>>();
@@ -417,13 +422,14 @@ fn leaving_asks_only_with_sessions_open() {
     wait(&mut rt, 20);
     assert!(shows(&rt, "2 sessions open."));
     press(&mut rt, Key::Escape);
-    assert!(rt.state.dialogs.modal.is_none() && !rt.state.dialogs.away);
+    assert!(rt.state.dialogs.modal.is_none() && rt.take_shell_request().is_none());
     // Cmd+Q asks as well, but not a shutdown
     assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Defer);
     wait(&mut rt, 20);
-    press(&mut rt, Key::Enter);
-    assert!(rt.state.dialogs.away, "Enter keeps it running in the tray");
-    assert!(may_leave(&mut rt.state, &mut Tx::default()), "tucked away, there's nobody to ask");
+    rt.key(KeyEvent { key: Key::Enter, mods: Mods::default() });
+    wait(&mut rt, 1);
+    assert!(rt.take_shell_request().is_some(), "Enter closes the window and keeps the app in the tray");
+    assert_eq!(rt.request_quit(QuitReason::SessionEnd), rune::QuitResponse::Quit);
 
     let mut empty = App::staged(Saved::default());
     assert!(may_leave(&mut empty, &mut Tx::default()));
@@ -496,7 +502,7 @@ fn pictures() {
         std::fs::write(&steps, script.to_string()).unwrap();
         let out = dir.join(format!("{name}.png"));
         let args = ["--script", steps.to_str().unwrap(), "--snap", out.to_str().unwrap(), "--at", "3", "--size", "1500x900", "--scale", "2"];
-        crate::window().with_state(s).args(args.map(String::from)).try_run().unwrap();
+        crate::window(Some(ready)).with_state(s).args(args.map(String::from)).try_run().unwrap();
     };
     let tab = |s: &App, i: usize| s.s.tabs[i].id.clone();
     let now = crate::app::wall_ms();

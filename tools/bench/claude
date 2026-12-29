@@ -1,0 +1,54 @@
+#!/usr/bin/python3
+"""A stand-in for claude in the benchmark: the same output every time, and none of your usage.
+MOCHI_BENCH says what it does: idle (a prompt box), work (streams like a busy session)."""
+import json, os, random, re, select, shutil, signal, sys, time, tty, urllib.request
+
+args = sys.argv[1:]
+if '-p' in args or '--print' in args:
+    sys.exit(1)  # the app's own questions (usage, short names) get no answer
+opt = lambda name: args[args.index(name) + 1] if name in args else None
+session, settings = opt('--session-id') or opt('--resume'), opt('--settings')
+mode = os.environ.get('MOCHI_BENCH', 'idle')
+with open(os.path.join(os.environ['MOCHI_DATA_DIR'], 'started.log'), 'a') as f:
+    f.write(f'{time.time()}\n')
+
+hook = re.search(r'http://127\.0\.0\.1:\d+/hook/[\w-]+', open(settings).read()).group(0)
+def tell(event, **more):
+    body = json.dumps({'hook_event_name': event, 'session_id': session, 'cwd': os.getcwd(), **more}).encode()
+    try:
+        urllib.request.urlopen(urllib.request.Request(hook, body, {'Content-Type': 'application/json'}), timeout=5).read()
+    except OSError:
+        pass
+
+tty.setraw(0)
+random.seed(session)
+words = 'the garden grows when a session works and every token lands as a seed on soil or grass near its desk'.split()
+rows, tick, resized = [], 0, [True]
+signal.signal(signal.SIGWINCH, lambda *_: resized.__setitem__(0, True))
+def draw():
+    w, h = shutil.get_terminal_size()
+    keep = rows[-(h - 5):]
+    out = '\x1b[?2026h\x1b[?25l\x1b[H'
+    for i in range(h - 5):
+        c, t = keep[i] if i < len(keep) else (0, '')
+        out += f'\x1b[{i + 1};1H\x1b[38;5;{c}m{t[:w - 2]}\x1b[0m\x1b[K'
+    out += f'\x1b[{h - 4};1H\x1b[38;2;217;119;87m✻ Tending… ({tick // 30}s)\x1b[0m\x1b[K' if mode == 'work' else f'\x1b[{h - 4};1H\x1b[K'
+    out += f'\x1b[{h - 3};1H\x1b[90m{"─" * w}\x1b[{h - 2};1H\x1b[0m❯ \x1b[K\x1b[{h - 1};1H\x1b[90m{"─" * w}\x1b[0m\x1b[{h - 2};3H\x1b[?25h\x1b[?2026l'
+    os.write(1, out.encode())
+
+tell('SessionStart', source='resume')
+if mode == 'work':
+    tell('UserPromptSubmit', prompt='benchmark')
+while True:
+    if mode == 'work':
+        tick += 1
+        if tick % 4 == 0:
+            rows.append((random.choice([2, 3, 4, 5, 6, 250]), ' '.join(random.choice(words) for _ in range(random.randint(4, 15)))))
+        if tick % 60 == 0:
+            tell('PreToolUse', tool_name='Read', tool_input={'file_path': f'/bench/{random.choice(words)}.rs'})
+    if mode == 'work' or resized[0]:
+        resized[0] = False
+        draw()
+    # 30 redraws a second, like Claude Code while it streams
+    if select.select([0], [], [], 1 / 30 if mode == 'work' else 0.5)[0] and not os.read(0, 4096):
+        break

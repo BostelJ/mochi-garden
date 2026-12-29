@@ -18,8 +18,9 @@ use mochi_core::words::{Recent, project_name};
 use rune::{Key, KeyEvent, Pixels, Tx, Waker};
 use serde::{Deserialize, Serialize};
 
-use crate::desktop::Desktop;
+use crate::desktop::{Desktop, sound};
 use crate::dialogs::{self, Dialogs};
+use crate::pane::Pane;
 use crate::sessions::Sessions;
 use crate::term::{self, Held, Press, Size, Terminal};
 use crate::ui::CELL;
@@ -38,6 +39,9 @@ pub struct Prefs {
     pub quality: bool,
     pub free_time: bool,
     pub typing: bool,
+    pub sound: sound::Mode,
+    /// the mochis peeking up while the garden is out of sight
+    pub tray: bool,
     /// projects folded shut on the garden path
     pub folded: Vec<String>,
     /// folders picked with "open folder…", newest first
@@ -49,7 +53,7 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { terminal_only: false, quality: false, free_time: true, typing: true, folded: vec![], picked: vec![], seen_version: None, usage: Usage::default() }
+        Prefs { terminal_only: false, quality: false, free_time: true, typing: true, sound: sound::Mode::default(), tray: true, folded: vec![], picked: vec![], seen_version: None, usage: Usage::default() }
     }
 }
 
@@ -64,6 +68,7 @@ pub struct App {
     pub branches: HashMap<String, Option<String>>,
     /// the room there is, noted while drawing and used before the next frame
     pub term_room: Cell<Size>,
+    pub pane: Pane,
     pub garden_room: Cell<(f32, f32, f32)>,
     /// the typing effects' picture over the terminal
     pub layer: Pixels,
@@ -85,7 +90,6 @@ pub struct App {
     last_step: Option<f64>,
     next_step: f64,
     save_at: f64,
-    wheel: f32,
     cam: (f64, f64, f64),
 }
 
@@ -106,11 +110,11 @@ impl App {
         App {
             s: Sessions::new(world, backend.clone(), (CELL.0 as f64, CELL.1 as f64)),
             scene: Scene::default(), garden: Pixels::new(), prefs, days: BTreeMap::new(), branches: HashMap::new(),
-            term_room: Cell::new(size), garden_room: Cell::new((0.0, 0.0, 2.0)),
+            term_room: Cell::new(size), pane: Pane::default(), garden_room: Cell::new((0.0, 0.0, 2.0)),
             layer: Pixels::new(), canvas: Raster::new(1, 1), stepped: None, now: 0.0, pointer: (0.0, 0.0), dialogs: Dialogs::default(), desktop: Desktop::default(),
             backend, news: channel(), launched: channel(), titled: channel(), found: channel(),
             asking: HashSet::new(), branch_at: HashMap::new(), waker: None,
-            last_step: None, next_step: 0.0, save_at: 0.0, wheel: 0.0, cam: (0.0, 0.0, 0.0),
+            last_step: None, next_step: 0.0, save_at: 0.0, cam: (0.0, 0.0, 0.0),
         }
     }
 
@@ -137,7 +141,7 @@ impl App {
         backend.set_free_time(prefs.free_time);
         let open = saved.open.clone();
         let (news, focused) = (std::mem::replace(&mut self.news, channel()), self.s.focused);
-        *self = App { news, waker: Some(waker), ..App::with(saved, prefs, Some(backend.clone())) };
+        *self = App { news, waker: Some(waker), desktop: std::mem::take(&mut self.desktop), ..App::with(saved, prefs, Some(backend.clone())) };
         self.s.focused = focused;
         self.days = backend.usage_days().unwrap_or_default();
         for id in open {
@@ -189,15 +193,17 @@ impl App {
         self.now = now;
         let ms = wall_ms();
         let mut changed = false;
+        // first, so a session is known by its own id before its first hook is heard
+        while let Ok(l) = self.launched.1.try_recv() {
+            self.arrived(l);
+            changed = true;
+        }
         while let Ok(m) = self.news.1.try_recv() {
+            self.desktop.hear(&m);
             match m {
                 Message::Days(d) => self.days = d,
                 m => self.s.hear(m, now, ms),
             }
-            changed = true;
-        }
-        while let Ok(l) = self.launched.1.try_recv() {
-            self.arrived(l);
             changed = true;
         }
         while let Ok((id, title, short)) = self.titled.1.try_recv() {
@@ -214,8 +220,14 @@ impl App {
         }
         changed |= self.terminals(now, ms);
         changed |= self.typing(now, tx);
+        changed |= self.tend_pane(now, tx);
         changed |= self.step(now, ms, tx);
         changed |= dialogs::poll(self, now, ms, tx);
+        self.desktop.follow(&self.s, &self.prefs, now);
+        if self.desktop.update.due(|| self.s.world.plots.iter().any(mochi_core::life::occupied), now) {
+            self.install();
+            changed = true;
+        }
         self.names();
         self.look_up_branches(now);
         if self.s.world.dirty && now >= self.save_at {
@@ -271,7 +283,7 @@ impl App {
         }
         self.canvas.clear();
         t.fx.draw(&mut self.canvas, now);
-        self.desktop.play(&[], &[], &std::mem::take(&mut t.fx.sounds));
+        self.desktop.play(&self.prefs, now, &[], &[], &std::mem::take(&mut t.fx.sounds));
         self.layer.set(size.0 as u32, size.1 as u32, self.canvas.px.clone());
         self.stepped = busy.then_some(now);
         if busy {
@@ -296,11 +308,12 @@ impl App {
         }
         w.looking_at = self.s.active.as_ref().and_then(|id| self.s.tabs.iter().find(|t| t.id == *id)).map(|t| t.plot.clone());
         w.update(dt, now, ms);
-        self.desktop.play(&std::mem::take(&mut w.sounds), &std::mem::take(&mut self.s.chimes), &[]);
+        self.desktop.play(&self.prefs, now, &std::mem::take(&mut w.sounds), &std::mem::take(&mut self.s.chimes), &[]);
         let busy = w.busy(now);
         self.next_step = now + if self.prefs.quality { 0.0 } else if busy { 1.0 / 30.0 } else { 1.0 / 15.0 };
         tx.wake_at(self.next_step.max(now + 0.001));
-        if self.prefs.terminal_only {
+        // hidden in the tray it draws for nobody (but the first picture is there when it opens)
+        if self.prefs.terminal_only || self.scene.frame.is_some() && !self.desktop.seen() {
             return false;
         }
         self.scene.draw(&self.s.world, now, ms);
@@ -398,28 +411,9 @@ impl App {
         self.s.select(tab);
     }
 
-    /// Tuck the window away; the sessions carry on, and the Dock icon brings it back.
-    pub fn hide(&mut self, tx: &mut Tx) {
-        self.dialogs.away = true;
-        tx.close_window();
-    }
-
-    /// End everything. The garden is saved on the way out.
-    pub fn quit(&mut self, tx: &mut Tx) {
-        tx.quit();
-    }
-
-    pub fn scroll(&mut self, dy: f32) {
-        self.wheel += dy / CELL.1;
-        let lines = self.wheel.trunc();
-        self.wheel -= lines;
-        if let Some(t) = self.s.current() {
-            t.term.scroll(lines as i32);
-        }
-    }
-
     /// The app's own keys, which the terminal never sees; then everything else goes to the program.
     pub fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
+        self.desktop.update.typed(tx.clock());
         if dialogs::key(self, ev, tx) {
             return true;
         }
@@ -445,6 +439,8 @@ impl App {
             }
         } else if letter('v') {
             tx.read_clipboard(|app: &mut App, c, _| app.paste(Some(c.text())));
+        } else if ev.is_command('c') && (mac || m.shift || self.has_selection()) {
+            self.copy(tx);
         } else if let Some(n) = ('1'..='9').position(|c| ev.is_command(c)).filter(|_| !m.shift) {
             if let Some(id) = ids.get(n) {
                 self.select(id);
@@ -455,7 +451,7 @@ impl App {
         true
     }
 
-    fn paste(&mut self, text: Option<&str>) {
+    pub fn paste(&mut self, text: Option<&str>) {
         if self.dialogs.hold_keys() {
             return;
         }
@@ -464,7 +460,7 @@ impl App {
             Some(s) => t.term.paste(s),
             // Only a picture there, like a fresh screenshot: Claude Code reads it itself when it
             // gets its own image-paste key (Ctrl+V on a Mac, Alt+V elsewhere).
-            None => t.term.send(if cfg!(target_os = "macos") { b"\x16".to_vec() } else { b"\x1bv".to_vec() }),
+            None => t.term.type_in(if cfg!(target_os = "macos") { b"\x16".to_vec() } else { b"\x1bv".to_vec() }),
         }
     }
 
@@ -488,24 +484,32 @@ impl App {
             Key::PageDown => Press::PageDown,
             _ => return false,
         };
-        // whatever covers the terminal keeps what you type from it
-        if self.dialogs.hold_keys() {
-            return true;
-        }
-        let typing = self.prefs.typing;
         let Some(t) = self.s.current() else { return false };
         let bytes = term::encode(&press, Held { shift: m.shift, ctrl: m.ctrl, alt: m.alt }, t.term.mode());
+        self.type_in(bytes, tx);
+        true
+    }
+
+    /// Something typed: the effects see it, and the program gets it.
+    pub fn type_in(&mut self, bytes: Vec<u8>, tx: &mut Tx) {
+        // whatever covers the terminal keeps what you type from it
+        if self.dialogs.hold_keys() {
+            return;
+        }
+        let typing = self.prefs.typing;
+        let Some(t) = self.s.current() else { return };
         if let (true, Ok(typed)) = (typing, std::str::from_utf8(&bytes)) {
             t.fx.input(typed, t.term.look().as_ref(), tx.clock());
             tx.request_poll();
         }
-        t.term.send(bytes);
-        true
+        t.term.type_in(bytes);
     }
 
     pub fn focus(&mut self, on: bool) {
         self.s.focused = on;
-        if on { self.dialogs.away = false } else { self.dialogs.menu = None }
+        if !on {
+            self.dialogs.menu = None;
+        }
         self.s.look();
     }
 

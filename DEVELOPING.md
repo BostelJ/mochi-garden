@@ -25,6 +25,34 @@ release is in [RELEASING.md](RELEASING.md).
 - The art preview tools (`tools/render_*.mjs`) run some page files as plain scripts in Node;
   `tools/ui-script.mjs` strips the module syntax for them.
 
+## The version without a browser (`native/`)
+
+The same app with no Tauri, no page and no JavaScript: one Rust program that draws its own window
+with [Rune](https://github.com/anomalyco/rune). Rune is pre-release and changes daily, so
+`native/Cargo.toml` pins one exact revision; move it on purpose, and look at the pictures after.
+
+- `native/core` (`mochi-core`): the garden with no window in it. Its art (`art/`), what moves
+  (`life.rs`), the picture (`scene.rs`), the sessions' garden tools (`tools.rs`), `garden.json`
+  (`plot.rs`, the same file the browser version uses), typing effects, usage, words. Builds in
+  seconds.
+- `native/backend` (`mochi-backend`): what isn't drawn. Hooks, transcripts, usage, the garden's MCP
+  server, local updates.
+- `native/src`: the window. `term.rs` (a program and its screen, kept by alacritty_terminal),
+  `sessions.rs` (what each mochi makes of Claude Code's news), `app.rs` (the running app), `ui.rs`,
+  `termview.rs`, `dialogs.rs`, `desktop.rs`.
+- It keeps its own data folder (`com.mochigarden.rust`). Never point it at the browser version's
+  while both are in use: each would overwrite the other's garden.
+- Tests: `cargo test --workspace` in `native/`. The art is checked pixel by pixel against the
+  page's own, written down by `node tools/golden.mjs` into `native/core/golden`.
+- Pictures with no window: `MOCHI_STAGE=<garden.json> cargo run -- --snap out.png --at 3 --size
+  1500x900 --scale 2` (`MOCHI_TERMINAL_ONLY=1` for the garden path, `MOCHI_REPLAY=<bytes>` for what
+  the terminal shows, `--script steps.json` to click and type).
+- Speed: `tools/bench/run.py <App.app> <garden.json>` measures a whole app, either version, with a
+  stand-in `claude` that uses none of your plan. It opens windows. `cargo run --release -p mochi-core
+  --example garden` and `cargo run --release --example stream` time the garden and the terminal alone.
+
+## The app
+
 Real Claude Code sessions in terminals beside a pixel garden. Each session is a mochi: it walks
 in, builds a bench while the first answer is written, shows `!` when it's done and you haven't
 looked, `?` when it needs you, and its plot grows with the session's lifetime tokens. While it
