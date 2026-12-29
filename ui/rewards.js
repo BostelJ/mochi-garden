@@ -139,6 +139,26 @@ export function tone(freq, at, { gain = 0.05, dur = 0.35, type = 'sine', drop = 
   o.stop(t0 + dur + 0.02);
 }
 
+/** A knock: noise with no pitch, duller the lower its `freq` (a new value that many times a second). */
+export function knock(freq, at, { gain = 0.03, dur = 0.03 } = {}) {
+  const a = audio();
+  if (!a) return;
+  const n = Math.max(1, Math.ceil(dur * a.sampleRate)), buf = a.createBuffer(1, n, a.sampleRate), out = buf.getChannelData(0);
+  let from = 0, to = Math.random() * 2 - 1, k = 0;
+  for (let i = 0; i < n; i++) {
+    if ((k += freq / a.sampleRate) >= 1) {
+      k %= 1;
+      [from, to] = [to, Math.random() * 2 - 1];
+    }
+    const t = i / a.sampleRate;
+    out[i] = (from + (to - from) * k) * gain * Math.min(1, t / 0.0006) * (0.0001 / gain) ** (t / dur);
+  }
+  const s = a.createBufferSource();
+  s.buffer = buf;
+  s.connect(a.destination);
+  s.start(a.currentTime + at);
+}
+
 // Pentatonic, so any run of pops sounds pleasant; each flavour is transposed into its own key.
 export const POP_SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 export const FLAVOUR_KEY = [1, 1.122, 0.891, 1.26, 0.794, 1.059, 0.944, 1.189];

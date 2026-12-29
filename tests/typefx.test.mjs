@@ -4,7 +4,7 @@ import './setup.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { FLOW_KEY, clearAbove, flowAfter, kindOfInput, landed } = await import('../ui/typefx.js');
+const { fire, flowAfterKey, kindOfInput, landed, strikeAt } = await import('../ui/typefx.js');
 
 test('letters, deletes and Enter are ours; keys, mouse reports and pastes are not', () => {
   assert.equal(kindOfInput('a'), 'type');
@@ -26,13 +26,25 @@ test('a letter lands only once the terminal shows it left of the caret', () => {
   assert.equal(landed('1', '  2. No'), 0, 'a menu that answers to a key shows no letter');
 });
 
-test('flow fades to nothing, never below', () => {
-  assert.ok(flowAfter(1, 1) < 1);
-  assert.equal(flowAfter(FLOW_KEY, 60), 0);
+test('a quick rhythm builds flow, a slow one has none', () => {
+  const after = (gap) => Array.from({ length: 25 }).reduce((/** @type {number} */ f) => flowAfterKey(f, gap), 0);
+  assert.ok(after(0.08) > 0.9);
+  assert.equal(after(0.4), 0);
+  assert.ok(flowAfterKey(1, 5) < 1, 'and a pause takes some off');
 });
 
-test('the little mochi stands on blank space or a box line, never on words', () => {
-  assert.equal(clearAbove('    '), true);
-  assert.equal(clearAbove('────'), true);
-  assert.equal(clearAbove(' fix'), false);
+test('letters that arrive together strike one after another, none kept waiting', () => {
+  const at = [];
+  for (let i = 0; i < 12; i++) at.push(strikeAt(at.at(-1) ?? -1e9, 10));
+  assert.equal(at[0], 10);
+  assert.ok(at[1] > at[0] && at[2] > at[1]);
+  assert.ok(Math.max(...at) <= 10.12);
+  assert.equal(strikeAt(10, 11), 11);
+});
+
+test('fire runs from white-hot to a dull red', () => {
+  assert.equal(fire(1), 'rgb(255,250,226)');
+  assert.equal(fire(0), 'rgb(96,24,12)');
+  assert.equal(fire(0.45), 'rgb(255,112,20)');
+  assert.equal(fire(7), fire(1));
 });
