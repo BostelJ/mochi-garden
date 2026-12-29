@@ -185,15 +185,16 @@ impl App {
         self.now = now;
         let ms = wall_ms();
         let mut changed = false;
+        // first, so a session is known by its own id before its first hook is heard
+        while let Ok(l) = self.launched.1.try_recv() {
+            self.arrived(l);
+            changed = true;
+        }
         while let Ok(m) = self.news.1.try_recv() {
             match m {
                 Message::Days(d) => self.days = d,
                 m => self.s.hear(m, now, ms),
             }
-            changed = true;
-        }
-        while let Ok(l) = self.launched.1.try_recv() {
-            self.arrived(l);
             changed = true;
         }
         while let Ok((id, title, short)) = self.titled.1.try_recv() {
