@@ -1,0 +1,36 @@
+//! Stand-in until the art branch lands.
+pub struct Wear { pub name: &'static str, pub slot: &'static str, pub default: Option<&'static str> }
+pub static WEAR: &[Wear] = &[
+    Wear { name: "beanie", slot: "head", default: Some("red") },
+    Wear { name: "strawhat", slot: "head", default: Some("red") },
+    Wear { name: "bow", slot: "head", default: Some("pink") },
+    Wear { name: "flowercrown", slot: "head", default: Some("pink") },
+    Wear { name: "cap", slot: "head", default: Some("blue") },
+    Wear { name: "tophat", slot: "head", default: Some("black") },
+    Wear { name: "wizardhat", slot: "head", default: Some("purple") },
+    Wear { name: "crown", slot: "head", default: None },
+    Wear { name: "headphones", slot: "head", default: Some("mint") },
+    Wear { name: "sprout", slot: "head", default: None },
+    Wear { name: "partyhat", slot: "head", default: Some("blue") },
+    Wear { name: "catears", slot: "head", default: Some("black") },
+    Wear { name: "beret", slot: "head", default: Some("red") },
+    Wear { name: "buckethat", slot: "head", default: Some("yellow") },
+    Wear { name: "chefhat", slot: "head", default: None },
+    Wear { name: "halo", slot: "head", default: None },
+    Wear { name: "scarf", slot: "neck", default: Some("yellow") },
+    Wear { name: "bowtie", slot: "neck", default: Some("navy") },
+    Wear { name: "bandana", slot: "neck", default: Some("blue") },
+    Wear { name: "bell", slot: "neck", default: Some("red") },
+    Wear { name: "lei", slot: "neck", default: None },
+    Wear { name: "glasses", slot: "face", default: Some("black") },
+    Wear { name: "sunglasses", slot: "face", default: None },
+    Wear { name: "monocle", slot: "face", default: None },
+    Wear { name: "freckles", slot: "face", default: None },
+    Wear { name: "mustache", slot: "face", default: None },
+    Wear { name: "cape", slot: "back", default: Some("red") },
+    Wear { name: "backpack", slot: "back", default: Some("orange") },
+    Wear { name: "wings", slot: "back", default: None },
+    Wear { name: "leaf", slot: "back", default: None },
+];
+pub static COLOURS: &[(&str, u32)] = &[("red", 0xe0665c), ("orange", 0xf08a3c), ("yellow", 0xf2c14e), ("green", 0x7fb04f), ("mint", 0x8fd6b4), ("teal", 0x4fa3a5), ("sky", 0x9fd3f2), ("blue", 0x6f9be0), ("navy", 0x3f5a8a), ("purple", 0x9a6bc9), ("lilac", 0xc3a6e6), ("pink", 0xf29ac2), ("white", 0xf6f1e4), ("cream", 0xefe6cf), ("grey", 0x9a9a9a), ("black", 0x3d4045), ("brown", 0x8a5228), ("tan", 0xd39556), ("gold", 0xe9b949)];
+pub fn wear(name: &str) -> Option<&'static Wear> { WEAR.iter().find(|w| w.name == name) }
