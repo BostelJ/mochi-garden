@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use mochi_backend::{Backend, Hours, Message};
 use mochi_core::life::World;
-use mochi_core::plot::{Activity, Plot, Saved};
+use mochi_core::plot::{Activity, Bubble, Plot, Saved};
 use mochi_core::raster::Raster;
 use mochi_core::scene::Scene;
 use mochi_core::typefx::PX;
@@ -23,7 +23,7 @@ use crate::dialogs::{self, Dialogs};
 use crate::pane::Pane;
 use crate::sessions::Sessions;
 use crate::term::{self, Held, Press, Size, Terminal};
-use crate::ui::CELL;
+use crate::ui::{self, CELL};
 
 /// Its own data folder, apart from the browser version's: the two must never share one while both
 /// are in use (they would overwrite each other's garden).
@@ -91,6 +91,7 @@ pub struct App {
     next_step: f64,
     save_at: f64,
     cam: (f64, f64, f64),
+    beat: (bool, bool),
 }
 
 pub fn wall_ms() -> f64 {
@@ -114,7 +115,7 @@ impl App {
             layer: Pixels::new(), canvas: Raster::new(1, 1), stepped: None, now: 0.0, pointer: (0.0, 0.0), dialogs: Dialogs::default(), desktop: Desktop::default(),
             backend, news: channel(), launched: channel(), titled: channel(), found: channel(),
             asking: HashSet::new(), branch_at: HashMap::new(), waker: None,
-            last_step: None, next_step: 0.0, save_at: 0.0, cam: (0.0, 0.0, 0.0),
+            last_step: None, next_step: 0.0, save_at: 0.0, cam: (0.0, 0.0, 0.0), beat: (false, false),
         }
     }
 
@@ -313,8 +314,13 @@ impl App {
         self.next_step = now + if self.prefs.quality { 0.0 } else if busy { 1.0 / 30.0 } else { 1.0 / 15.0 };
         tx.wake_at(self.next_step.max(now + 0.001));
         // hidden in the tray it draws for nobody (but the first picture is there when it opens)
-        if self.prefs.terminal_only || self.scene.frame.is_some() && !self.desktop.seen() {
+        if self.scene.frame.is_some() && !self.desktop.seen() {
             return false;
+        }
+        if self.prefs.terminal_only {
+            // the faces on the garden path hop: drawn again only as they go up or come down
+            let moved = std::mem::replace(&mut self.beat, ui::beat(now)) != self.beat;
+            return moved && self.s.world.plots.iter().any(|p| p.live && (App::working(p) || p.bubble == Some(Bubble::Ask)));
         }
         self.scene.draw(&self.s.world, now, ms);
         if let Some(f) = &self.scene.frame {

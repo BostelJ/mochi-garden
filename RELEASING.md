@@ -59,3 +59,10 @@ to your users: rotate it and ship a release with the new public key.
 - [ ] Mac notarisation. Without it the first launch needs System Settings → Privacy & Security →
       Open Anyway. Needs Apple's $99/year developer account; then add the certificate and Apple
       ID secrets to the release workflow's `mac` job (tauri-action reads them).
+
+## The version without a browser (`native/`)
+
+Not released yet. `node tools/bundle.mjs` packages it into `native/target/bundle/`, with a name and
+data folder of its own, so it can sit beside the released app. While both versions exist, a new
+version's what's-new entry goes in both `ui/changelog.js` and `native/src/dialogs/news.rs`. It takes
+local updates through `/update`, but does not look for public releases yet.

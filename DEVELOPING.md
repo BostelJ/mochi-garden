@@ -39,7 +39,8 @@ with [Rune](https://github.com/anomalyco/rune). Rune is pre-release and changes 
   server, local updates.
 - `native/src`: the window. `term.rs` (a program and its screen, kept by alacritty_terminal),
   `sessions.rs` (what each mochi makes of Claude Code's news), `app.rs` (the running app), `ui.rs`,
-  `termview.rs`, `dialogs.rs`, `desktop.rs`.
+  `termview.rs` and `pane.rs` (the terminal, its mouse and selection), `dialogs/` (menu, cards,
+  helper view, what's new, questions), `desktop/` (sounds, peeking mochis, tray icon, updates).
 - It keeps its own data folder (`com.mochigarden.rust`). Never point it at the browser version's
   while both are in use: each would overwrite the other's garden.
 - Tests: `cargo test --workspace` in `native/`. The art is checked pixel by pixel against the

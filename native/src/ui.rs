@@ -11,7 +11,7 @@ use mochi_core::sprites::{FLAVOURS, OUTLINE, Pose, flavour, mini, mochi};
 use mochi_core::usage::{Span, Window};
 use mochi_core::words::{ago, model_label, project_flavour, project_name, short_count, short_path, tokens};
 use rune::tok::{Family, TextStyle};
-use rune::{Color, Cx, El, ImageFilter, Pixels, PointerEvent, ScrollSpec, Tx, col, el, row, text};
+use rune::{Anim, Color, Cx, El, ImageFilter, Pixels, PointerEvent, ScrollSpec, Tx, col, el, row, text};
 
 use crate::app::{App, wall_ms};
 use crate::desktop::sound::Mode;
@@ -434,6 +434,11 @@ fn project(s: &App, cwd: &str, tabs: &[(&Tab, &Plot)], w: f32, narrow: bool) -> 
     out
 }
 
+/// Where the faces on the garden path are in their hop: up while working, and up while asking.
+pub fn beat(now: f64) -> (bool, bool) {
+    (now % 0.64 < 0.16, now % 0.9 < 0.2)
+}
+
 /// A session hanging off the vine: its mochi's face, its name, its light, and what it's doing.
 fn node(s: &App, t: &Tab, p: &Plot, w: f32, last: bool, narrow: bool) -> El {
     let st = state(p);
@@ -450,12 +455,8 @@ fn node(s: &App, t: &Tab, p: &Plot, w: f32, last: bool, narrow: bool) -> El {
     let effort = p.effort_level.as_deref().and_then(|e| EFFORTS.iter().position(|x| *x == e));
     let since = ago(wall_ms() - p.last_stop.or(t.news.last_event).unwrap_or(t.started));
     let (id, end) = (t.id.clone(), t.id.clone());
-    // hop while working, bounce while asking
-    let hop = match st {
-        State::Working if (s.now * 1000.0) as i64 % 640 < 160 => -3.0,
-        State::Asking if (s.now * 1000.0) as i64 % 900 < 200 => -3.0,
-        _ => 0.0,
-    };
+    let (hops, bounces) = beat(s.now);
+    let up = st == State::Working && hops || st == State::Asking && bounces;
     let mut words = col().grow(1.0).min_w(0.0);
     if !narrow {
         words = words.child(dialogs::rename::field(s, p, fl).unwrap_or_else(|| say(App::title(p), 13.0, if on { 0xfff6ea } else if st == State::Ended { 0x7d7266 } else { 0xcfc6ba }).truncate()));
@@ -476,7 +477,7 @@ fn node(s: &App, t: &Tab, p: &Plot, w: f32, last: bool, narrow: bool) -> El {
     }
     let tile = if on { mix(0x26211d, fl, 0.1) } else { 0x171513 };
     let mut r = row().key(format!("node-{}", t.id)).w(w - if narrow { 0.0 } else { 30.0 }).px(6.0).py(5.0).gap(8.0).radius(9.0).fill(c(tile)).hover_fill(c(if on { tile } else { 0x1e1b18 })).border(1.0, c(if on { mix(0x39322b, fl, 0.2) } else { tile })).help(format!("{}\n{since}", p.title.clone().unwrap_or_default()))
-        .child(el().size(26.0, 22.0).child(face(p, 2.0).absolute(0.0, hop)))
+        .child(el().size(26.0, 22.0).child(face(p, 2.0).absolute(0.0, if up { -3.0 } else { 0.0 }).frame_motion(Anim::INSTANT)))
         .child(words);
     if !narrow {
         r = r.child(el().size(16.0, 17.0).center().child(light(st))).child(button("×", false, "End this session (its garden is kept)", move |s| s.s.close(&end)));
@@ -490,9 +491,13 @@ fn node(s: &App, t: &Tab, p: &Plot, w: f32, last: bool, narrow: bool) -> El {
     // the vine it hangs off, with a leaf, or a flower for the one you're in
     let vine = c(0x4a6a38);
     let leaf = if on { el().absolute(4.0, 15.0).size(6.0, 6.0).radius(3.0).fill(c(fl)).border(1.5, c(0xfff3c4)) } else { el().absolute(5.0, 10.0).size(6.0, 5.0).radius(2.5).fill(c(0x74a85a)) };
-    let stem = if last { el().absolute(0.0, 0.0).size(2.0, 18.0) } else { el().pin(Some(0.0), Some(0.0), None, Some(0.0)).w(2.0) };
-    let stalk = el().w(12.0).child(stem.fill(vine)).child(el().absolute(0.0, 17.0).size(11.0, 2.0).fill(vine)).child(leaf);
-    let mut out = col().w(w - 18.0).child(row().items_stretch().child(stalk).child(r));
+    let stalk = el().w(12.0).child(el().absolute(0.0, 0.0).size(2.0, 18.0).fill(vine)).child(el().absolute(0.0, 17.0).size(11.0, 2.0).fill(vine)).child(leaf);
+    let mut out = col().w(w - 18.0);
+    if !last {
+        // on past it, and past its helpers, to the next session
+        out = out.child(el().pin(Some(0.0), Some(0.0), None, Some(0.0)).w(2.0).fill(vine));
+    }
+    out = out.child(row().items_stretch().child(stalk).child(r));
     let done = p.life.done_helpers.iter().map(|(id, label)| (id, label, None));
     let working = p.life.helpers.iter().filter(|h| h.state != Out::Returning).map(|h| (&h.id, &h.label, Some(h.doing.clone().unwrap_or_else(|| "helping out".into()))));
     for (id, label, doing) in working.chain(done) {
