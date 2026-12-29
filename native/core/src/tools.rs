@@ -7,11 +7,11 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use crate::art::pieces::{PIECES, def};
-use crate::art::wardrobe::{COLOURS, WEAR, wear};
+use crate::art::wardrobe::{self, Slot, WEAR, WEAR_COLOURS, wear};
 use crate::land::{self, REACH, SQUARE_H, SQUARE_W, Taken, crop_stage, in_world, pick_crop};
 use crate::plot::{COIN_TOKENS, Crop, Gift, Piece, Plot, Spot, WORLD_COLS, WORLD_ROWS, Worn};
 use crate::rng::Rng;
-use crate::sprites::{FLAVOURS, flavour};
+use crate::sprites::flavour;
 
 const MAX_ITEMS: usize = 40;
 pub const SLOTS: [&str; 4] = ["head", "neck", "face", "back"];
@@ -130,12 +130,18 @@ fn describe(o: &std::collections::BTreeMap<String, Worn>) -> String {
 }
 
 /// "#rrggbb", a colour's name or a flavour's, as "#rrggbb".
-pub fn colour(c: &str) -> Option<String> {
-    if c.starts_with('#') {
-        return Some(c.into());
+fn colour(c: &str) -> Option<String> {
+    wardrobe::colour(c).map(|ink| format!("#{:06x}", ink.0 >> 8))
+}
+
+/// The slot's name, as sessions say it and the saved garden keeps it.
+pub fn slot_name(s: Slot) -> &'static str {
+    match s {
+        Slot::Head => "head",
+        Slot::Neck => "neck",
+        Slot::Face => "face",
+        Slot::Back => "back",
     }
-    let named = COLOURS.iter().find(|n| n.0 == c).map(|n| n.1);
-    named.or_else(|| FLAVOURS.iter().find(|f| f.name == c).map(|f| f.body.0 >> 8)).map(|hex| format!("#{hex:06x}"))
 }
 
 impl Garden<'_> {
@@ -190,9 +196,9 @@ impl Garden<'_> {
             }
             let Some(d) = def(&kind) else { continue };
             let p = &mut self.plots[at];
-            let coins = p.wallet();
-            if coins < d.cost {
-                lines.push(format!("- {place}: not built, it costs {} coins and your wallet has {}", commas(d.cost), commas(coins)));
+            let (coins, price) = (p.wallet(), d.cost as i64);
+            if coins < price {
+                lines.push(format!("- {place}: not built, it costs {} coins and your wallet has {}", commas(price), commas(coins)));
                 continue;
             }
             let asked = word(&it["variant"]);
@@ -203,7 +209,7 @@ impl Garden<'_> {
             let txt = Some(&it["text"]).filter(|t| d.text && !t.is_null()).map(|t| shown(t).split_whitespace().collect::<Vec<_>>().join(" ").chars().take(24).collect::<String>()).filter(|t| !t.is_empty());
             lines.push(format!("- {place}{}{}: queued", v.map_or(String::new(), |v| format!(" ({v})")), txt.as_ref().map_or(String::new(), |t| format!(" \"{t}\""))));
             p.pieces.push(Piece { k: kind, x, y, v: v.map(String::from), txt, crop: None, b: 0.0 });
-            p.spent += d.cost;
+            p.spent += price;
             built += 1;
         }
         let head = if built > 0 { format!("Your mochi is off to build {built} piece{}.", s(built)) } else { "Nothing was built.".into() };
@@ -261,14 +267,14 @@ impl Garden<'_> {
             };
             let asked = it["colour"].as_str().filter(|c| !c.is_empty());
             let known = asked.and_then(colour);
-            let (c, told) = match (d.default, asked) {
+            let (c, told) = match (d.dflt, asked) {
                 (Some(usual), Some(a)) if known.is_none() => (colour(usual), format!(" in {usual} (no colour \"{a}\", so {usual})")),
                 (Some(usual), a) => (known.or_else(|| colour(usual)), format!(" in {}", a.unwrap_or(usual))),
                 (None, Some(_)) => (None, " (it only comes in one colour)".into()),
                 (None, None) => (None, String::new()),
             };
             lines.push(format!("- put on {}{told}", if item.ends_with('s') { item.clone() } else { an(&item) }));
-            o.insert(d.slot.into(), Worn { i: item, c });
+            o.insert(slot_name(d.slot).into(), Worn { i: item, c });
         }
         if lines.is_empty() {
             return (no("Nothing to change: pass wear: [{ \"item\": \"beret\", \"colour\": \"red\" }] or take_off: [\"head\"]."), None);
@@ -415,10 +421,10 @@ impl Garden<'_> {
                 extra.push("takes text".into());
             }
             let extra = if extra.is_empty() { String::new() } else { format!(" [{}]", extra.join("; ")) };
-            format!("- {} ({} coins{size}, {}): {}{extra}", d.name, commas(d.cost), if d.ground { "ground" } else { "stands" }, d.desc)
+            format!("- {} ({} coins{size}, {}): {}{extra}", d.name, commas(d.cost as i64), if d.ground { "ground" } else { "stands" }, d.desc)
         }));
-        out.push(format!("\nWardrobe (free; one thing per slot; colours: {}, or #rrggbb):", COLOURS.iter().map(|c| c.0).collect::<Vec<_>>().join(", ")));
-        out.extend(SLOTS.iter().map(|slot| format!("- {slot}: {}", WEAR.iter().filter(|w| w.slot == *slot).map(|w| w.name).collect::<Vec<_>>().join(", "))));
+        out.push(format!("\nWardrobe (free; one thing per slot; colours: {}, or #rrggbb):", WEAR_COLOURS.iter().map(|c| c.0).collect::<Vec<_>>().join(", ")));
+        out.extend(SLOTS.iter().map(|slot| format!("- {slot}: {}", WEAR.iter().filter(|w| slot_name(w.slot) == *slot).map(|w| w.name).collect::<Vec<_>>().join(", "))));
         // never two blank lines together
         out.dedup_by(|b, a| a.is_empty() && b.is_empty());
         out.join("\n")

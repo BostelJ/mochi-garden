@@ -5,11 +5,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::art::pieces::def;
+use crate::art::{crops, town};
 use crate::plot::{PLOT_H, PLOT_W, Piece, Plot, Spot, WORLD_COLS, WORLD_ROWS};
 use crate::rng::Rng;
 
-pub const SQUARE_W: i32 = 8;
-pub const SQUARE_H: i32 = 5;
+pub const SQUARE_W: i32 = town::W;
+pub const SQUARE_H: i32 = town::H;
 /// Tiles from the garden's edge a new piece may go.
 pub const REACH: i32 = 2;
 
@@ -28,7 +29,7 @@ pub fn is_ground(kind: &str) -> bool {
 }
 
 pub fn cost(kind: &str) -> i64 {
-    def(kind).map_or(40, |d| d.cost)
+    def(kind).map_or(40, |d| d.cost as i64)
 }
 
 /// The tiles a piece of this kind would cover at (x, y).
@@ -133,11 +134,9 @@ pub fn still_free(plots: &[Plot], square: Option<Spot>, plot: &Plot) -> bool {
     plot.x.zip(plot.y).is_none_or(|(x, y)| Taken::around(plots, square, Some(&plot.id), 1).fits(&land(&plot.pieces), x, y))
 }
 
-/// Seeds a crop needs to be a mound, a sprout, leaves, a bud, and ripe.
-pub const CROP_STAGES: [i64; 5] = [0, 5, 16, 36, 66];
-
+/// How far along a crop is, 0 (a mound) to 4 (ripe).
 pub fn crop_stage(seeds: i64) -> usize {
-    CROP_STAGES.iter().rposition(|&s| seeds >= s).unwrap_or(0)
+    crops::stage(seeds.max(0) as u32)
 }
 
 pub fn pick_crop(rng: &mut Rng) -> &'static str {
