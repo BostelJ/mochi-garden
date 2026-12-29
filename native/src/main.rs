@@ -5,6 +5,8 @@
 mod app;
 mod desktop;
 mod dialogs;
+mod mouse;
+mod pane;
 mod sessions;
 mod term;
 mod termview;
@@ -46,13 +48,17 @@ fn setup(a: &mut App, waker: Waker) {
     }
 }
 
-fn main() {
+fn window(setup: Option<fn(&mut App, Waker)>) -> rune::App<App> {
     let spec = AppSpec::<App> {
         min_size: Some((900.0, 560.0)),
-        setup: Some(setup),
+        setup,
         poll: Some(|a: &mut App, now, tx: &mut Tx| a.poll(now, tx)),
         on_key: Some(|a: &mut App, ev: &KeyEvent, tx: &mut Tx| a.key(ev, tx)),
         ..AppSpec::new("Mochi Garden (Rust)", (1500.0, 900.0), init, |a: &App, cx: &mut Cx<App>| -> El { ui::view(a, cx) })
     };
-    rune::App::new(spec).on_focus(|a, on, _| a.focus(on)).on_quit(|a, _| a.save(false)).run();
+    rune::App::new(spec).on_focus(|a, on, _| a.focus(on)).on_ime(|a, ev, tx| a.ime(ev, tx)).on_quit(|a, _| a.save(false))
+}
+
+fn main() {
+    window(Some(setup)).run();
 }
