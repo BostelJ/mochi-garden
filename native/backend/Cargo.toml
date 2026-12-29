@@ -2,7 +2,7 @@
 # usage, serves the garden's tools and takes updates. Knows nothing about windows.
 [package]
 name = "mochi-backend"
-version = "0.1.14"
+version = "0.1.15"
 license = "MIT"
 edition = "2024"
 

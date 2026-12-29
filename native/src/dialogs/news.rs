@@ -54,6 +54,16 @@ const PLAIN: Feature = Feature { title: "", text: "", shot: None, lights: false,
 /// What changed in each version, newest first.
 static CHANGES: &[Change] = &[
     Change {
+        version: "0.1.15",
+        headline: "your typing is on fire",
+        features: &[Feature {
+            title: "Letters that burn",
+            text: "Each letter you type in the terminal strikes the page white-hot, throws sparks and cools through orange. The faster you type, the wider it glows. Enter sends the line up in embers. [ typing ] turns it off.",
+            ..PLAIN
+        }],
+        small: &[("Typewriter sounds", "with [ sound: all ], keys clack and Enter runs the carriage back")],
+    },
+    Change {
         version: "0.1.14",
         headline: "start a session right where you work",
         features: &[Feature {

@@ -82,6 +82,7 @@ const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-redu
 export function attachTypeFx(term, el) {
   const layer = document.createElement('div');
   layer.className = 'typefx';
+  const page = layer.appendChild(document.createElement('div')); // under the light
   const glows = layer.appendChild(document.createElement('div'));
   const canvas = layer.appendChild(document.createElement('canvas'));
   const letters = layer.appendChild(document.createElement('div'));
@@ -243,7 +244,7 @@ export function attachTypeFx(term, el) {
     if (delay) glow.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: delay });
     const els = [glow];
     if (lineAt(l.row)?.getCell(l.col)?.isBgDefault()) {
-      const bare = put(letters, 'bare', box);
+      const bare = put(page, 'bare', box);
       bare.animate([{ opacity: 1 }, { opacity: 1 }], { duration: delay + STRIKE * 1000 });
       els.push(bare);
     }

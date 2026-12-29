@@ -2,7 +2,7 @@
 # builds in seconds and every picture can be checked in a plain test.
 [package]
 name = "mochi-core"
-version = "0.1.14"
+version = "0.1.15"
 license = "MIT"
 edition = "2024"
 

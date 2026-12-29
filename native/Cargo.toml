@@ -1,7 +1,7 @@
 # Mochi Garden without a browser: the whole page in Rust, drawn on the GPU with Rune.
 [package]
 name = "mochi-native"
-version = "0.1.14"
+version = "0.1.15"
 description = "Mochi Garden: your Claude Code sessions as a growing pixel garden"
 license = "MIT"
 edition = "2024"

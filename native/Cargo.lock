@@ -610,7 +610,7 @@ dependencies = [
 
 [[package]]
 name = "mochi-backend"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
  "axum",
  "dirs",
@@ -622,7 +622,7 @@ dependencies = [
 
 [[package]]
 name = "mochi-core"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
  "chrono",
  "png",
@@ -632,7 +632,7 @@ dependencies = [
 
 [[package]]
 name = "mochi-native"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
  "alacritty_terminal",
  "chrono",

@@ -9,6 +9,17 @@
  */
 export const CHANGES = [
   {
+    version: '0.1.15',
+    headline: 'your typing is on fire',
+    features: [
+      {
+        title: 'Letters that burn',
+        text: 'Each letter you type in the terminal strikes the page white-hot, throws sparks and cools through orange. The faster you type, the wider it glows. Enter sends the line up in embers. [ typing ] turns it off.',
+      },
+    ],
+    small: [['Typewriter sounds', 'with [ sound: all ], keys clack and Enter runs the carriage back']],
+  },
+  {
     version: '0.1.14',
     headline: 'start a session right where you work',
     features: [

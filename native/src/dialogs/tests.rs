@@ -164,10 +164,10 @@ fn the_menus_keys_go_round() {
 #[test]
 fn a_folder_from_the_menu_starts_a_session_there() {
     let mut s = garden();
-    s.prefs.picked = vec![folder("/c/band", 5.0), folder("/c/snowbox", 4.0)];
+    s.prefs.picked = vec![folder("/c/orchard", 5.0), folder("/c/lantern", 4.0)];
     let mut rt = run(s);
     click_on(&mut rt, "new-panel");
-    assert!(shows(&rt, "open folder…") && shows(&rt, "snowbox"));
+    assert!(shows(&rt, "open folder…") && shows(&rt, "lantern"));
     // its own button closes it again, and so does a click anywhere else
     click_on(&mut rt, "new-panel");
     assert!(rt.state.dialogs.menu.is_none());
@@ -179,7 +179,7 @@ fn a_folder_from_the_menu_starts_a_session_there() {
     press(&mut rt, Key::End);
     press(&mut rt, Key::Enter);
     let last = rt.state.s.plot(2).unwrap();
-    assert_eq!((rt.state.dialogs.menu.is_none(), rt.state.s.world.plots[last].cwd.as_deref()), (true, Some("/c/snowbox")));
+    assert_eq!((rt.state.dialogs.menu.is_none(), rt.state.s.world.plots[last].cwd.as_deref()), (true, Some("/c/lantern")));
 }
 
 #[test]
@@ -545,7 +545,7 @@ fn pictures() {
     };
     let tab = |s: &App, i: usize| s.s.tabs[i].id.clone();
     let now = crate::app::wall_ms();
-    let folders = |s: &mut App| s.prefs.picked = ["skyline", "unboxing", "band", "snowbox", "daybreak", "a-very-long-project-name-indeed", "eyes", "verdict"].iter().enumerate().map(|(i, n)| folder(&format!("/Users/you/code/{n}"), now - 4e6 * (i * i) as f64)).collect();
+    let folders = |s: &mut App| s.prefs.picked = ["skyline", "unboxing", "orchard", "lantern", "pebble", "a-very-long-project-name-indeed", "kite", "harbor"].iter().enumerate().map(|(i, n)| folder(&format!("/Users/you/code/{n}"), now - 4e6 * (i * i) as f64)).collect();
     let mark = json!([{"t": 0.5, "type": "tap", "key": "new-path"}, {"t": 0.8, "type": "key", "name": "Down"}, {"t": 0.9, "type": "key", "name": "Down"}]);
     scene("menu-path", true, mark, &folders);
     scene("menu-garden", false, json!([{"t": 0.5, "type": "tap", "key": "new-panel"}]), &folders);
