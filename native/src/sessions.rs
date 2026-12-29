@@ -53,6 +53,8 @@ pub enum Pending {
 pub enum Chime {
     Ask,
     Done,
+    /// a little run up the scale: the week's harvest, or an update
+    Harvest,
 }
 
 pub struct Sessions {

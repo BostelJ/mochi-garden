@@ -12,7 +12,7 @@ mod ui;
 
 use app::App;
 use mochi_core::plot::{Activity, Bubble, Saved};
-use rune::{AppSpec, Cx, El, KeyEvent, Tx, Waker};
+use rune::{AppSpec, CloseResponse, Cx, El, KeyEvent, QuitReason, QuitResponse, Tx, Waker};
 
 /// A garden to look at: its open sessions as if they were running, with no program behind them.
 fn staged() -> Option<App> {
@@ -41,12 +41,15 @@ fn init() -> App {
 }
 
 fn setup(a: &mut App, waker: Waker) {
-    if std::env::var_os("MOCHI_STAGE").is_none() {
+    if cfg!(test) || std::env::var_os("MOCHI_STAGE").is_some() {
+        a.waker = Some(waker);
+    } else {
         a.start(waker);
     }
+    dialogs::begin(a);
 }
 
-fn main() {
+fn window() -> rune::App<App> {
     let spec = AppSpec::<App> {
         min_size: Some((900.0, 560.0)),
         setup: Some(setup),
@@ -54,5 +57,20 @@ fn main() {
         on_key: Some(|a: &mut App, ev: &KeyEvent, tx: &mut Tx| a.key(ev, tx)),
         ..AppSpec::new("Mochi Garden (Rust)", (1500.0, 900.0), init, |a: &App, cx: &mut Cx<App>| -> El { ui::view(a, cx) })
     };
-    rune::App::new(spec).on_focus(|a, on, _| a.focus(on)).on_quit(|a, _| a.save(false)).run();
+    rune::App::new(spec)
+        .keep_running()
+        .on_focus(|a, on, _| a.focus(on))
+        .on_close_request(|a, tx| {
+            if dialogs::may_leave(a, tx) {
+                a.quit(tx);
+            }
+            CloseResponse::Defer
+        })
+        // a shutdown or an update doesn't wait for an answer
+        .on_quit_request_with_reason(|a, why, tx| if why != QuitReason::User || dialogs::may_leave(a, tx) { QuitResponse::Quit } else { QuitResponse::Defer })
+        .on_quit(|a, _| a.save(false))
+}
+
+fn main() {
+    window().run();
 }

@@ -67,7 +67,7 @@ pub fn face(p: &Plot, scale: f32) -> El {
 
 /// How a session is doing: what its light, its word and its line in the list go by.
 #[derive(Clone, Copy, PartialEq)]
-enum State {
+pub enum State {
     Working,
     Asking,
     Done,
@@ -86,6 +86,8 @@ fn state(p: &Plot) -> State {
 }
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
+    // a click on a button leaves the keyboard with the terminal
+    cx.keyboard_focus_only();
     let (w, h) = cx.window_size();
     let scale = cx.env().scale as f32;
     let mut root = row().size(w, h).fill(c(BG));
@@ -97,7 +99,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         s.garden_room.set((w - side, h, scale));
         root = root.child(garden(s, w - side, h)).child(panel(s, side, h, false));
     }
-    el().w_full().h_full().child(root).children(dialogs::view(s, w, h))
+    el().w_full().h_full().child(root).children(dialogs::view(s, w, h, cx))
 }
 
 // The garden ----------------------------------------------------------------------------------
@@ -109,7 +111,7 @@ fn garden(s: &App, w: f32, h: f32) -> El {
     let at = |x: f64, y: f64| ((x - cam.x) as f32 * z, (y - cam.y) as f32 * z);
     let mut g = el().key("garden").size(w, h).fill(c(0xa6c172)).clip_x().clip_y()
         .on_pointer_move_local(|s: &mut App, e: PointerEvent, tx: &mut Tx| { s.pointer = (e.x, e.y); tx.live_only() })
-        .on_press(|s: &mut App| s.pick());
+        .on_press(|s: &mut App, tx: &mut Tx| s.pick(tx));
     if let Some(f) = &s.scene.frame {
         let (x, y) = at(f.origin.0 as f64, f.origin.1 as f64);
         g = g.child(el().absolute(x, y).size(f.w as f32 * z, f.h as f32 * z).pixels(&s.garden).image_filter(ImageFilter::Nearest));
@@ -239,14 +241,14 @@ fn panel(s: &App, w: f32, h: f32, full: bool) -> El {
             .child(button("[ quality ]", o.quality, "Smooth: the garden at your display's full refresh rate", |s| s.change(|p| p.quality = !p.quality)))
             .child(button("[ free time ]", o.free_time, "When a session finishes a piece of work, it gets a free moment to do as it likes", |s| s.change(|p| p.free_time = !p.free_time)))
             .child(button("[ typing ]", o.typing, "Letters pop and a little garden grows under the line as you type", |s| s.change(|p| p.typing = !p.typing)))
-            .child(button("[ + new ]", true, "New Claude Code session (Cmd+T)", |s| s.open(None, None)))
+            .child(dialogs::plus(s, "[ + new ]", "new-panel"))
             .child(button("[ terminal only ]", true, "Fill the window with the terminal (Cmd+Shift+Enter)", |s| s.change(|p| p.terminal_only = true)));
         let head = col().w_full().h(TOP).px(14.0).py(8.0).gap(2.0).child(say(format!("SESSIONS ({})", s.s.tabs.len()), 13.0, FG)).child(tools);
         let list = (s.s.tabs.len() as f32 * 35.0).min(h * 0.4);
         p = p.child(head).child(rule(w)).child(usage(s, w, true)).child(rule(w)).child(col().size(w, list).scroll(ScrollSpec::default()).children(s.s.tabs.iter().map(|t| list_row(s, t, w)))).child(rule(w));
         left -= TOP + 30.0 + list + 3.0;
     }
-    p.child(termview::view(s, w, left))
+    p.child(dialogs::helper::view(s, w, left).unwrap_or_else(|| termview::view(s, w, left)))
 }
 
 fn rule(w: f32) -> El {
@@ -274,7 +276,7 @@ fn list_row(s: &App, t: &Tab, w: f32) -> El {
         .child(el().grow(1.0).min_w(0.0).child(say(App::title(p), 13.0, FG).truncate()))
         .child(say(word, 12.0, hex))
         .child(button("x", false, "End this session (its garden is kept)", move |s| s.s.close(&end)))
-        .on_press(move |s: &mut App| s.s.select(&id))
+        .on_press(move |s: &mut App| s.select(&id))
 }
 
 /// Smooth bars of what's left, coloured like the sky they stand for.
@@ -315,7 +317,7 @@ fn usage(s: &App, w: f32, across: bool) -> El {
 /// A sprout in a little pot, the pot in the project's colour.
 const POT: &[&str] = &["..LL...LL..", ".LlLL.LLlL.", "..LLLtLLL..", ".....t.....", ".ooooooooo.", "oBBBBBBBBBo", ".oBBBBBBBo.", ".oBBBBBBso.", "..ossssso..", "...ooooo..."];
 
-fn pot(project: &str) -> El {
+pub fn pot(project: &str) -> El {
     let f = project_flavour(project);
     art(&format!("pot:{}", f.name), || Raster::grid(POT, |ch| Some(match ch {
         'L' => rgb(0x7fb069), 'l' => rgb(0xb6dc8f), 't' => rgb(0x5e8f4a), 's' => f.shade, 'B' => f.body, 'o' => OUTLINE,
@@ -324,7 +326,7 @@ fn pot(project: &str) -> El {
 }
 
 /// The strip of grass along the bottom, with a few flowers in the mochi flavours.
-fn grass(w: f32) -> El {
+pub fn grass(w: f32) -> El {
     art("grass", || {
         let mut g = Raster::new(160, 9);
         let mut r: i64 = 7;
@@ -353,7 +355,7 @@ pub fn mix(a: u32, b: u32, k: f32) -> u32 {
     ch(16) | ch(8) | ch(0)
 }
 
-fn light(st: State) -> El {
+pub fn light(st: State) -> El {
     let dot = |hex: u32, glow: f32| el().size(9.0, 9.0).radius(4.5).fill(c(hex)).shadow(0.0, 6.0, c(hex).alpha(glow));
     match st {
         State::Working => dot(0x6fd46f, 0.55),
@@ -369,7 +371,7 @@ fn path(s: &App, w: f32, h: f32) -> El {
     let mut head = row().w(w).h(44.0).px(10.0).gap(6.0).items_center().child(art("logo", || (*mochi("terracotta", Pose::Idle)).clone(), 2.0));
     if !narrow {
         head = head.child(say("mochi garden", 13.0, 0xefe6da)).child(el().px(6.0).radius(8.0).fill(c(0x25201c)).child(say(s.s.tabs.len().to_string(), 11.0, 0x8a7f72))).child(el().grow(1.0))
-            .child(button("[+]", true, "New Claude Code session (Cmd+T)", |s| s.open(None, None)))
+            .child(dialogs::plus(s, "[+]", "new-path"))
             .child(button("[garden]", true, "Back to the garden (Cmd+Shift+Enter)", |s| s.change(|p| p.terminal_only = false)));
     }
     // the open tabs by project, in the order each project first appears
@@ -428,7 +430,7 @@ fn project(s: &App, cwd: &str, tabs: &[(&Tab, &Plot)], w: f32, narrow: bool) -> 
 /// A session hanging off the vine: its mochi's face, its name, its light, and what it's doing.
 fn node(s: &App, t: &Tab, p: &Plot, w: f32, last: bool, narrow: bool) -> El {
     let st = state(p);
-    let on = s.s.active.as_ref() == Some(&t.id);
+    let on = s.s.active.as_ref() == Some(&t.id) && s.dialogs.helper.is_none();
     let fl = flavour(&p.flavour).body.0 >> 8;
     let line = match (st, &t.news.pending) {
         (State::Asking, Some(Pending::Question { text, .. })) => Some(text.clone()),
@@ -449,7 +451,7 @@ fn node(s: &App, t: &Tab, p: &Plot, w: f32, last: bool, narrow: bool) -> El {
     };
     let mut words = col().grow(1.0).min_w(0.0);
     if !narrow {
-        words = words.child(say(App::title(p), 13.0, if on { 0xfff6ea } else if st == State::Ended { 0x7d7266 } else { 0xcfc6ba }).truncate());
+        words = words.child(dialogs::rename::field(s, p, fl).unwrap_or_else(|| say(App::title(p), 13.0, if on { 0xfff6ea } else if st == State::Ended { 0x7d7266 } else { 0xcfc6ba }).truncate()));
         if let Some(l) = line {
             words = words.child(say(l, 11.0, if st == State::Asking { 0xa9cdee } else { 0x9b8f81 }).truncate());
         }
@@ -472,22 +474,28 @@ fn node(s: &App, t: &Tab, p: &Plot, w: f32, last: bool, narrow: bool) -> El {
     if !narrow {
         r = r.child(el().size(16.0, 17.0).center().child(light(st))).child(button("×", false, "End this session (its garden is kept)", move |s| s.s.close(&end)));
     }
-    let r = r.on_press(move |s: &mut App| s.s.select(&id));
+    let r = r.on_press(move |s: &mut App| s.select(&id));
     if narrow {
         return r;
     }
+    let plot = p.id.clone();
+    let r = r.on_secondary_press(move |s: &mut App, _, tx| dialogs::rename::open(s, &plot, tx));
     // the vine it hangs off, with a leaf, or a flower for the one you're in
     let vine = c(0x4a6a38);
     let leaf = if on { el().absolute(4.0, 15.0).size(6.0, 6.0).radius(3.0).fill(c(fl)).border(1.5, c(0xfff3c4)) } else { el().absolute(5.0, 10.0).size(6.0, 5.0).radius(2.5).fill(c(0x74a85a)) };
     let stem = if last { el().absolute(0.0, 0.0).size(2.0, 18.0) } else { el().pin(Some(0.0), Some(0.0), None, Some(0.0)).w(2.0) };
     let stalk = el().w(12.0).child(stem.fill(vine)).child(el().absolute(0.0, 17.0).size(11.0, 2.0).fill(vine)).child(leaf);
     let mut out = col().w(w - 18.0).child(row().items_stretch().child(stalk).child(r));
-    let done = p.life.done_helpers.iter().map(|(_, label)| (label, None));
-    let working = p.life.helpers.iter().filter(|h| h.state != Out::Returning).map(|h| (&h.label, Some(h.doing.clone().unwrap_or_else(|| "helping out".into()))));
-    for (label, doing) in working.chain(done) {
+    let done = p.life.done_helpers.iter().map(|(id, label)| (id, label, None));
+    let working = p.life.helpers.iter().filter(|h| h.state != Out::Returning).map(|h| (&h.id, &h.label, Some(h.doing.clone().unwrap_or_else(|| "helping out".into()))));
+    for (id, label, doing) in working.chain(done) {
         let busy = doing.is_some();
-        out = out.child(row().px(38.0).py(1.0).gap(7.0).child(art(&format!("mini:{}", p.flavour), || (*mini(&p.flavour)).clone(), 2.0).opacity(if busy { 1.0 } else { 0.75 }))
-            .child(col().grow(1.0).min_w(0.0).child(say(label.clone(), 12.0, if busy { 0xb3a99c } else { 0x8f857a }).truncate()).child(say(doing.unwrap_or_else(|| "done".into()), 10.5, 0x7d7266).truncate())));
+        let shown = s.dialogs.helper.as_ref().is_some_and(|h| h.id == *id);
+        let (tab, id, name) = (t.id.clone(), id.clone(), label.clone());
+        out = out.child(row().key(format!("helper-{id}")).ml(30.0).px(8.0).py(1.0).gap(7.0).radius(9.0).fill(c(if shown { mix(0x26211d, fl, 0.1) } else { 0x171513 })).hover_fill(c(0x1e1b18)).help("Show what this helper is doing (Esc to go back)")
+            .on_press(move |s: &mut App, tx: &mut Tx| dialogs::helper::open(s, &tab, &id, &name, tx))
+            .child(art(&format!("mini:{}", p.flavour), || (*mini(&p.flavour)).clone(), 2.0).opacity(if busy { 1.0 } else { 0.75 }))
+            .child(col().grow(1.0).min_w(0.0).child(say(label.clone(), 12.0, if busy { 0xb3a99c } else { 0x8f857a }).truncate()).child(say(doing.unwrap_or_else(|| "done · click to read".into()), 10.5, 0x7d7266).truncate())));
     }
     el().w(w).px(18.0).child(out)
 }
@@ -512,8 +520,10 @@ fn days(s: &App, w: f32) -> El {
 /// The bar above the terminal: which session, where, and how it's doing.
 fn term_bar(s: &App, w: f32) -> El {
     let bar = row().size(w, 40.0).px(12.0).gap(10.0).items_center().fill(c(0x171513));
-    let Some((t, p)) = s.s.tabs.iter().find(|t| Some(&t.id) == s.s.active.as_ref()).and_then(|t| Some((t, plot_of(s, t)?))) else { return bar };
-    let _ = t;
+    let Some(p) = s.s.tabs.iter().find(|t| Some(&t.id) == s.s.active.as_ref()).and_then(|t| plot_of(s, t)) else { return bar };
+    if let Some(h) = &s.dialogs.helper {
+        return dialogs::helper::bar(h, p, bar);
+    }
     let cwd = p.cwd.as_deref().unwrap_or("");
     let branch = s.branches.get(cwd).cloned().flatten().map_or(String::new(), |b| format!(" · {b}"));
     let (word, hex) = match state(p) { State::Asking => ("needs you", 0xff9d2e), State::Done => ("done", 0xf0be5a), State::Ended => ("ended", DIM), State::Working => ("working", 0x6fd46f), State::Idle => ("idle", 0x9b8f81) };
