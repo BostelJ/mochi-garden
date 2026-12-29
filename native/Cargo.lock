@@ -635,10 +635,12 @@ name = "mochi-native"
 version = "0.1.14"
 dependencies = [
  "alacritty_terminal",
+ "chrono",
  "mochi-backend",
  "mochi-core",
  "portable-pty",
  "rune",
+ "serde",
  "serde_json",
 ]
 

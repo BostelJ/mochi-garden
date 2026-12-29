@@ -4,7 +4,7 @@
 
 use std::io::{Read, Write};
 use std::path::Path;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 
 use alacritty_terminal::event::{Event, EventListener};
@@ -85,6 +85,8 @@ pub struct Terminal {
     outbox: Outbox,
     program: Option<Program>,
     pub size: Size,
+    /// its program has finished
+    pub ended: bool,
 }
 
 impl Terminal {
@@ -92,7 +94,7 @@ impl Terminal {
     pub fn blank(size: Size) -> Terminal {
         let outbox = Outbox::default();
         let config = Config { scrolling_history: SCROLLBACK, ..Config::default() };
-        Terminal { term: Term::new(config, &size, outbox.clone()), parser: Processor::new(), outbox, program: None, size }
+        Terminal { term: Term::new(config, &size, outbox.clone()), parser: Processor::new(), outbox, program: None, size, ended: false }
     }
 
     /// Run a program in it. `wake` is called from another thread whenever there is new output.
@@ -135,7 +137,16 @@ impl Terminal {
     pub fn pump(&mut self) -> bool {
         let mut chunks = Vec::new();
         if let Some(p) = &self.program {
-            chunks.extend(p.output.try_iter());
+            loop {
+                match p.output.try_recv() {
+                    Ok(c) => chunks.push(c),
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        self.ended = true;
+                        break;
+                    }
+                }
+            }
         }
         for c in &chunks {
             self.feed(c);
@@ -160,6 +171,13 @@ impl Terminal {
         }
     }
 
+    /// Pasted text, marked as a paste when the program asked for that, so its line breaks aren't
+    /// taken for Enter (and can't end the paste early themselves).
+    pub fn paste(&self, text: &str) {
+        let text = text.replace("\r\n", "\r").replace('\n', "\r");
+        self.send(if self.mode().contains(TermMode::BRACKETED_PASTE) { format!("\x1b[200~{}\x1b[201~", text.replace('\x1b', "")) } else { text }.into_bytes());
+    }
+
     pub fn resize(&mut self, size: Size) {
         if size == self.size || size.cols < 2 || size.rows < 1 {
             return;
@@ -169,11 +187,6 @@ impl Terminal {
         if let Some(p) = &self.program {
             let _ = p.master.resize(pty_size(size));
         }
-    }
-
-    /// Is there a program behind it?
-    pub fn running(&self) -> bool {
-        self.program.is_some()
     }
 
     pub fn mode(&self) -> TermMode {
